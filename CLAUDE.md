@@ -163,14 +163,14 @@ then checks the upgrade path (her data, no flag) and a plain friend's phone.
 
 "📤" (top-left of a saved card's photo, opposite the ❤️; not on Recuerdos; the back's button row had no room at
 320 px) sends a copy: the first time it asks the sender's name (`ask({ input })`, localStorage `bichidex-name`,
-suggests "Mari" in gift mode, cleared by the reset), then shares `bichidex-<name>.json` (`cardOf`: `kind: 'card'`,
-one `animal`, never a backup). If the share sheet refuses `.json` it tries the same text as `.txt`, then downloads.
+suggests "Mari" in gift mode, cleared by the reset), then shares `bichidex-<name>.txt` (`cardOf`: `kind: 'card'`,
+one `animal`, never a backup), always `.txt`: Chrome Android refused `.json` ("No se pudo enviar", v1.2.0). If the share fails it downloads the file (toast names the error).
 The other person opens it in Ajustes → "🎁 Abrir una carta" (`#receive`, any file type, ≤ 10 MB). `parseCard`
 rebuilds every field from a whitelist (png/webp sticker only); the record gets a **new id** (a `seed-` id would
 switch on gift mode), `from` and `receivedAt`, never `memory`, `fav`, visits or the old number. Received cards keep
 shiny, show "🎁 De …" in the rarity line and 🎁 on the tile, fill the album, and never count for achievements,
 letters, recap or the backup reminder (`catches` skips `from`; the favourites achievement too).
-Not yet tried on a real phone: whether Android's share sheet takes the `.json` (else the `.txt` path).
+The sticker is read before the name dialog, so the share runs right after the tap.
 
 ## Gift features
 

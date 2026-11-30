@@ -1361,6 +1361,9 @@ $('#restore').onchange = async e => {
 // Ajustes → "🎁 Abrir una carta" and gets a copy (tagged "🎁 De …", in the album, never in achievements).
 const NAME_KEY = 'bichidex-name'; // the sender's name, asked once
 async function shareCard(a) {
+  // The sticker is read first, so the share starts right after the tap (or the name's "Seguir"):
+  // phones only allow the share sheet for a moment after a tap.
+  const sticker = await toDataUrl(a.sticker);
   let from = '';
   try { from = localStorage.getItem(NAME_KEY) ?? ''; } catch {}
   if (!from) {
@@ -1369,21 +1372,28 @@ async function shareCard(a) {
     from = from.slice(0, 30);
     try { localStorage.setItem(NAME_KEY, from); } catch {}
   }
-  const json = JSON.stringify(cardOf(a, from, await toDataUrl(a.sticker), self.VERSION));
+  const json = JSON.stringify(cardOf(a, from, sticker, self.VERSION));
   const base = `bichidex-${a.name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}`;
   const text = `Te envío a ${a.name} 🎁 Guarda el archivo y ábrelo en Bichidex: ⚙️ Ajustes → 🎁 Abrir una carta`;
-  // Android's share sheet may refuse .json files; the same content as .txt goes through.
-  for (const [ext, type] of [['json', 'application/json'], ['txt', 'text/plain']]) {
-    const file = new File([json], `${base}.${ext}`, { type });
-    if (!navigator.canShare?.({ files: [file] })) continue;
-    try { await navigator.share({ files: [file], title: `${a.name} 🎁`, text }); }
-    catch (e) { if (e.name !== 'AbortError') toast('No se pudo enviar 😕'); }
-    return;
+  // .txt first: Chrome on Android refuses .json in the share sheet (v1.2.0: "No se pudo enviar"), even when
+  // canShare says yes. The receiver reads either.
+  const file = new File([json], `${base}.txt`, { type: 'text/plain' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: `${a.name} 🎁`, text }); return; }
+    catch (e) {
+      if (e.name === 'AbortError') return;
+      console.warn('share failed', e);
+      return saveCard(file, `No se pudo abrir el menú de compartir (${e.name}). `);
+    }
   }
-  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new File([json], `${base}.json`)), download: `${base}.json` });
+  saveCard(file, '');
+}
+// The fallback: a download, sent by hand.
+function saveCard(file, why) {
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  toast('Carta guardada: envía el archivo por WhatsApp o correo 🎁');
+  toast(`${why}Carta guardada en Descargas: envíala por WhatsApp 🎁`);
 }
 
 $('#receive').onchange = async e => {
