@@ -60,6 +60,40 @@ export function parseBackup(text) {
   return d;
 }
 
+// ---------- sharing a card (v1.2) ----------
+// A card file carries one animal (`kind: 'card'`, singular `animal`), so it is never mistaken for a backup and back.
+// Only these fields travel; the receiver makes a new record from them (new id, never a memory, no visits).
+export const cardOf = (a, from, sticker, version) => ({ app: 'pet-catcher', kind: 'card', version, from,
+  animal: { name: a.name, species: a.species, gender: a.gender, traits: a.traits, shiny: a.shiny, takenAt: a.takenAt,
+    place: a.place, location: a.location, country: a.country ?? null, sticker } });
+// A received card file → the new record's fields (no id, sticker still a data URL). Throws on anything else.
+// It comes from another phone, so every field is checked and rebuilt, never copied as is.
+export function parseCard(text) {
+  let d;
+  try { d = JSON.parse(text); } catch {}
+  const a = d?.animal;
+  if (d?.app !== 'pet-catcher' || d.kind !== 'card' || !a || typeof a.name !== 'string' || typeof a.species !== 'string'
+    || typeof a.sticker !== 'string' || !/^data:image\/(png|webp);base64,/.test(a.sticker) || a.sticker.length > 8e6) {
+    throw new Error('El archivo no es una carta de Bichidex.');
+  }
+  const str = (s, n) => (typeof s === 'string' ? s.trim().slice(0, n) : '');
+  const ok = (l) => l && Number.isFinite(l.lat) && Number.isFinite(l.lon);
+  return {
+    from: str(d.from, 30) || 'alguien',
+    name: str(a.name, 40) || 'Bichito',
+    species: cleanSpecies(str(a.species, 40)),
+    gender: ['m', 'f', 'x'].includes(a.gender) ? a.gender : 'x',
+    traits: (Array.isArray(a.traits) ? a.traits : []).filter(t => typeof t?.name === 'string' && t.name.trim()).slice(0, 3)
+      .map(t => ({ name: str(t.name, 30), stars: Math.min(5, Math.max(1, Math.round(Number(t.stars)) || 1)) })),
+    shiny: a.shiny === true,
+    takenAt: Number.isFinite(a.takenAt) ? a.takenAt : null,
+    place: str(a.place, 80) || null,
+    location: ok(a.location) ? { lat: a.location.lat, lon: a.location.lon } : null,
+    country: str(a.country, 2) || null,
+    sticker: a.sticker,
+  };
+}
+
 // Rarity per species. Custom species are 'raro'; her past pets are always 'legendario'.
 const TIERS = {
   común: ['gato', 'perro', 'pájaro', 'paloma', 'gallina', 'pez', 'ratón', 'vaca', 'oveja', 'caballo', 'cerdo', 'caracol', 'abeja', UNKNOWN],
@@ -114,7 +148,8 @@ export const minutesToSeeAgain = (a, now) => Math.max(0, Math.ceil((lastSeen(a) 
 
 // Achievements. `title` is the feminine form (for Mari); friends see `neutral` where it differs (achievementTitle). Her Recuerdos never count as catches.
 export const hour = t => new Date(t).getHours();
-export const catches = all => all.filter(a => !a.memory && !String(a.id).startsWith('seed-')); // her Recuerdos never count, also if a record lost its flag
+// Her Recuerdos never count (also if a record lost its flag), nor cards received from someone else (`from`).
+export const catches = all => all.filter(a => !a.memory && !String(a.id).startsWith('seed-') && !a.from);
 // Every sighting (the catch + its visits) with what it may count for. `live`: taken now (camera, or "¡Otra vez!"),
 // not a gallery photo; `placeLive`: also with the phone's GPS, not a pin set by hand. Records from before v0.23.4
 // have no flags and count as live. Time rules (night, early) need live; place rules (Japan, places) need placeLive.
@@ -143,7 +178,7 @@ export const ACHIEVEMENTS = [
   { id: 'world', emoji: '✈️', title: 'Trotamundos', desc: 'Capturas en 10 lugares', test: all => places(all).size >= 10 },
   { id: 'loyal', emoji: '🔁', title: 'Amiga fiel', neutral: 'Amistad fiel', desc: 'Ve al mismo bichito 3 veces', test: all => catches(all).some(a => timesSeen(a) >= 3) },
   { id: 'shiny', emoji: '🌈', title: '¡Un shiny!', desc: 'Atrapa un bichito shiny', test: all => catches(all).some(a => a.shiny) },
-  { id: 'heart', emoji: '💖', title: 'Corazón blando', desc: '5 favoritos', test: all => all.filter(a => a.fav).length >= 5 },
+  { id: 'heart', emoji: '💖', title: 'Corazón blando', desc: '5 favoritos', test: all => all.filter(a => a.fav && !a.from).length >= 5 },
 ];
 export const achievementTitle = (x, feminine) => (feminine ? x.title : x.neutral ?? x.title);
 export const unlockedIds = all => ACHIEVEMENTS.filter(x => x.test(all)).map(x => x.id);

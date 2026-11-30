@@ -1,5 +1,5 @@
 import { FilesetResolver, ObjectDetector, InteractiveSegmenter } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/vision_bundle.mjs';
-import { calendarPeriod, FRIENDS_RECAP_FIRST, achievementTitle, recapPeriod, recapYearAt, dueRecap, recapStats, RECAP_FIRST, minutesToSeeAgain, innerPoint, clipMask, needsBackupReminder, catchCount, clusterPoints, SORTS, sortAnimals, friendshipOf, nextFriendship, patternFor, foilFor, timeOfDay, isMilestone, keepComponent, readExif, COCO_ES, EMOJI, UNKNOWN, numberAll, fmtNo, rollShiny, ACHIEVEMENTS, unlockedIds, timesSeen, lastSeen, RARITY_LABEL, rarityFor, albumSlots, TRAITS, randomTraits, traitLabel, traitKey, GENDERS, GENDER_ICONS, emojiFor, pastelFor, cleanSpecies, normalize, byNewest, parseBackup, randomName, pickAnimal, placeName, speciesCounts, maskValueAt, maskBBox, applyMask } from './lib.mjs';
+import { cardOf, parseCard, calendarPeriod, FRIENDS_RECAP_FIRST, achievementTitle, recapPeriod, recapYearAt, dueRecap, recapStats, RECAP_FIRST, minutesToSeeAgain, innerPoint, clipMask, needsBackupReminder, catchCount, clusterPoints, SORTS, sortAnimals, friendshipOf, nextFriendship, patternFor, foilFor, timeOfDay, isMilestone, keepComponent, readExif, COCO_ES, EMOJI, UNKNOWN, numberAll, fmtNo, rollShiny, ACHIEVEMENTS, unlockedIds, timesSeen, lastSeen, RARITY_LABEL, rarityFor, albumSlots, TRAITS, randomTraits, traitLabel, traitKey, GENDERS, GENDER_ICONS, emojiFor, pastelFor, cleanSpecies, normalize, byNewest, parseBackup, randomName, pickAnimal, placeName, speciesCounts, maskValueAt, maskBBox, applyMask } from './lib.mjs';
 import { seedTraits, dueNotes, noteText, noteWhy, SEEDS, DAVID_MESSAGE } from './gift.mjs';
 
 // Pinned to 0.10.x: 1.0 replaced the keypoint API of InteractiveSegmenter with strokes.
@@ -400,7 +400,8 @@ const fmtWhere = a => a.place ?? (a.location ? 'Buscando el nombre del lugar…'
 
 // The app's own question pop-up (in place of the browser's confirm). Resolves true for `yes`; the safe
 // answer (`no`) has the focus, and closing it any other way counts as no.
-function ask({ title, text, yes, no = 'Cancelar', danger = false, pic = null }) {
+// With `input` (its starting text) it shows a text field and resolves to what was typed, or false.
+function ask({ title, text, yes, no = 'Cancelar', danger = false, pic = null, input = null }) {
   const d = $('#ask');
   d.querySelector('h2').textContent = title;
   d.querySelector('p').textContent = text;
@@ -409,11 +410,14 @@ function ask({ title, text, yes, no = 'Cancelar', danger = false, pic = null }) 
   const y = d.querySelector('.yes'), n = d.querySelector('.no');
   y.textContent = yes; n.textContent = no;
   y.className = `yes ${danger ? 'danger' : 'primary'}`;
+  const field = d.querySelector('.ask-input');
+  field.hidden = input == null;
+  field.value = input ?? '';
   d.showModal();
-  n.focus();
+  (input == null ? n : field).focus();
   return new Promise(res => {
     const done = v => { d.onclose = null; d.close(); res(v); };
-    y.onclick = () => done(true);
+    y.onclick = () => done(input == null ? true : field.value.trim() || false);
     n.onclick = () => done(false);
     // The close event arrives late: the previous question's close can land after this one opened. Only a real close counts.
     d.onclose = () => { if (!d.open) res(false); };
@@ -474,7 +478,7 @@ function renderCard(a, actions, save = () => {}, close = null) {
   const paintRarity = () => {
     dress(card, a); // same look as its tile
     const no = Object.assign(document.createElement('span'), { className: 'no', textContent: a.no ? fmtNo(a.no) : '' });
-    q('.rarity').replaceChildren(...(a.no ? [no, ' · '] : []), RARITY_LABEL[rarityFor(a)] + (a.shiny ? ' · 🌈 Shiny' : ''));
+    q('.rarity').replaceChildren(...(a.no ? [no, ' · '] : []), RARITY_LABEL[rarityFor(a)] + (a.shiny ? ' · 🌈 Shiny' : '') + (a.from ? ` · 🎁 De ${a.from}` : ''));
   };
   paintRarity();
   q('.sticker').src = blobUrl(a.sticker);
@@ -574,7 +578,7 @@ function renderCard(a, actions, save = () => {}, close = null) {
   }
   renderTraits(card, a, save);
   fillSpeciesList();
-  return { where: q('.where'), sticker: q('.sticker') };
+  return { where: q('.where'), sticker: q('.sticker'), send: q('.send') };
 }
 
 // The gesture hint under the card goes away for good when she taps its ✕, or once she has both flipped and
@@ -927,7 +931,7 @@ async function renderList() {
     Object.assign(el.querySelector(STICKER), { loading: 'lazy', decoding: 'async' });
     el.querySelector('.name').textContent = a.name;
     el.querySelector('.no').textContent = (a.no ? fmtNo(a.no) : '') + (friendshipOf(a) ? ` ${friendshipOf(a).medal}` : '');
-    el.querySelector('.meta').textContent = `${emojiFor(a.species)} ${a.species}` + (a.shiny ? ' 🌈' : '') + (a.visits.length ? ` · 👀${timesSeen(a)}` : '');
+    el.querySelector('.meta').textContent = `${emojiFor(a.species)} ${a.species}` + (a.shiny ? ' 🌈' : '') + (a.from ? ' 🎁' : '') + (a.visits.length ? ` · 👀${timesSeen(a)}` : '');
     dress(el, a);
     el.querySelector('.heart').hidden = !a.fav;
     el.classList.toggle('memory', a.memory);
@@ -1077,7 +1081,7 @@ addEventListener('popstate', () => {
 const closeDetail = () => history.back();
 
 function detailCard(a) {
-  return renderCard(a, [
+  const r = renderCard(a, [
     ...(a.memory ? [] : [button('👀 ¡Otra vez!', () => seenAgain(a))]),
     button('📷 Foto', () => { rephotoTarget = a; $('#refile').click(); }),
     // Memories (her past pets) cannot be released.
@@ -1093,6 +1097,9 @@ function detailCard(a) {
       closeDetail();
     }, 'danger')]),
   ], async () => { await put(a); checkAchievements(); }, closeDetail);
+  // "📤 Enviar" a copy to someone (top-left of the photo). Her Recuerdos stay hers.
+  if (!a.memory) Object.assign(r.send, { hidden: false, onclick: () => shareCard(a) });
+  return r;
 }
 
 // Diary of an animal: every sighting, newest first (the catch marked), with a mini map. A pop-up from the back.
@@ -1349,6 +1356,58 @@ $('#restore').onchange = async e => {
   } catch (err) { toast(err.message); }
 };
 
+// ---------- sharing a card (v1.2) ----------
+// "📤 Enviar" on a card sends a small file through the share sheet; the other person opens it in
+// Ajustes → "🎁 Abrir una carta" and gets a copy (tagged "🎁 De …", in the album, never in achievements).
+const NAME_KEY = 'bichidex-name'; // the sender's name, asked once
+async function shareCard(a) {
+  let from = '';
+  try { from = localStorage.getItem(NAME_KEY) ?? ''; } catch {}
+  if (!from) {
+    from = await ask({ title: '¿Cómo te llamas?', text: 'Saldrá en la carta que envías: 🎁 De …', yes: 'Seguir', input: gift ? 'Mari' : '' });
+    if (!from) return;
+    from = from.slice(0, 30);
+    try { localStorage.setItem(NAME_KEY, from); } catch {}
+  }
+  const json = JSON.stringify(cardOf(a, from, await toDataUrl(a.sticker), self.VERSION));
+  const base = `bichidex-${a.name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}`;
+  const text = `Te envío a ${a.name} 🎁 Guarda el archivo y ábrelo en Bichidex: ⚙️ Ajustes → 🎁 Abrir una carta`;
+  // Android's share sheet may refuse .json files; the same content as .txt goes through.
+  for (const [ext, type] of [['json', 'application/json'], ['txt', 'text/plain']]) {
+    const file = new File([json], `${base}.${ext}`, { type });
+    if (!navigator.canShare?.({ files: [file] })) continue;
+    try { await navigator.share({ files: [file], title: `${a.name} 🎁`, text }); }
+    catch (e) { if (e.name !== 'AbortError') toast('No se pudo enviar 😕'); }
+    return;
+  }
+  const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new File([json], `${base}.json`)), download: `${base}.json` });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  toast('Carta guardada: envía el archivo por WhatsApp o correo 🎁');
+}
+
+$('#receive').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    if (file.size > 10e6) throw new Error('El archivo no es una carta de Bichidex.');
+    const card = parseCard(await file.text());
+    $('#settings').close();
+    const now = Date.now();
+    const rec = normalize({ ...card, id: crypto.randomUUID(), sticker: await (await fetch(card.sticker)).blob(), takenAt: card.takenAt ?? now, receivedAt: now });
+    rec.thumb = await makeThumb(rec.sticker);
+    await put(rec);
+    await numberRecords();
+    await renderList();
+    sfx(rec.shiny ? 'shiny' : 'reveal');
+    toast(`🎁 ¡${rec.name} llega de parte de ${rec.from}!`);
+    checkAchievements();
+    const tile = $(`#grid .tile[data-id="${rec.id}"]`);
+    if (tile && !$('#grid').hidden) openDetail((await getAll()).find(x => x.id === rec.id), tile);
+  } catch (err) { toast(err.message); }
+};
+
 // ---------- birthday surprise ----------
 
 function confetti(box = $('#confetti'), n = 90) {
@@ -1400,7 +1459,7 @@ $('#reset').onclick = async () => {
   (await db).close();
   await new Promise(res => { const r = indexedDB.deleteDatabase('pet-catcher'); r.onsuccess = r.onerror = r.onblocked = res; });
   // Only Bichidex's own keys: dbeltra.github.io is one origin shared with David's other apps (their data lives here too).
-  try { for (const k of ['bday-seen', 'gestures-learned', 'used-flip', 'used-close', 'sort', 'sound']) localStorage.removeItem(k); } catch {}
+  try { for (const k of [NAME_KEY, 'bday-seen', 'gestures-learned', 'used-flip', 'used-close', 'sort', 'sound']) localStorage.removeItem(k); } catch {}
   location.replace(location.pathname);
 };
 
@@ -1449,7 +1508,7 @@ async function checkNotes() {
 // A gentle "save a copy" once in a while (rule in needsBackupReminder). "Ahora no" waits a week.
 async function checkBackup() {
   if (noteBusy || !$('#bday').hidden || !$('#view').hidden || document.querySelector('dialog[open]')) return;
-  const all = await getAll(), mine = all.filter(a => !a.memory && !String(a.id).startsWith('seed-'));
+  const all = await getAll(), mine = all.filter(a => !a.memory && !String(a.id).startsWith('seed-') && !a.from);
   const now = Date.now();
   if (!needsBackupReminder({ count: catchCount(all), backup: await getMeta('backup'), snoozeUntil: (await getMeta('backup-snooze')) ?? 0,
     firstAt: Math.min(...mine.map(a => a.takenAt ?? now)), now })) return;
@@ -1519,7 +1578,7 @@ async function openRecap(year) {
   const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
   const img = (a, cls = 'r-sticker') => Object.assign(el('img', cls), { src: url(a), alt: '' });
   const count = n => { const c = el('div', 'r-big count', '0'); c.dataset.to = n; return c; };
-  const caughtList = all.filter(a => !a.memory && a.takenAt >= p.start && a.takenAt < p.end);
+  const caughtList = all.filter(a => !a.memory && !a.from && a.takenAt >= p.start && a.takenAt < p.end);
   const unlocked = unlockedIds(all).length;
 
   // Each slide: [background, ...children]. Slides without data are left out.

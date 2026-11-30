@@ -226,7 +226,7 @@ html.tilt .foil::before { animation: none; transform: translate(calc(var(--hx) *
 }
 .slot.got[data-rarity="épico"]::after { opacity: .55; }
 /* Text and buttons sit above the foil (it washed them out); the sticker stays under it, which is the foil look */
-.card > :not(.foil, .sticker-wrap, .fav), .tile > :is(.no, .name, .meta) { position: relative; z-index: 3; }
+.card > :not(.foil, .sticker-wrap, .fav, .send), .tile > :is(.no, .name, .meta) { position: relative; z-index: 3; }
 
 /* Shiny: a stronger, full rainbow foil with twinkling sparkles, on any species */
 :is(.tile, .card).shiny > .foil {
@@ -385,6 +385,13 @@ html.tilt .shiny > .foil::before { animation: shiny-pulse 1.6s ease-in-out infin
   background: none; cursor: pointer; filter: drop-shadow(0 2px 3px rgba(90, 70, 50, .35)); /* just the heart, no white circle */
 }
 
+/* "Enviar" (v1.2): the photo's other top corner, like the heart (the back's buttons row has no room at 320 px) */
+.send {
+  position: absolute; z-index: 3; top: 14px; left: 14px; width: 44px; height: 44px; border: 0; padding: 0;
+  background: none; cursor: pointer; font-size: 26px; line-height: 1; filter: drop-shadow(0 2px 3px rgba(90, 70, 50, .35));
+}
+.send[hidden] { display: none; }
+
 /* ---------- back of the card: traits ---------- */
 .card:not(.show-back) .back, .card.show-back > :not(.back, .foil) { display: none; }
 .back { width: 100%; padding-top: 18px; }
@@ -471,6 +478,8 @@ html.tilt .shiny > .foil::before { animation: shiny-pulse 1.6s ease-in-out infin
 #ask .ask-pic[hidden] { display: none; }
 #ask h2 { margin: 0 0 6px; font-size: 1.3rem; }
 #ask p { margin: 0 0 18px; color: var(--muted); }
+#ask .ask-input { display: block; width: 100%; box-sizing: border-box; margin: -6px 0 18px; font: inherit; padding: 8px 14px; border-radius: 999px; border: 2px solid var(--dots); background: var(--bg); color: inherit; }
+#ask .ask-input[hidden] { display: none; }
 .ask-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .ask-actions button { font: inherit; padding: 10px 18px; border-radius: 999px; border: 2px solid var(--dots); background: var(--bg); color: var(--text); cursor: pointer; }
 .ask-actions .no:focus-visible { outline: 2px solid var(--accent-deep); }

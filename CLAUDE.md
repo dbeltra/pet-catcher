@@ -159,6 +159,19 @@ nocturna", not "Atrapadora nocturna"), the recap personality too; the recap runs
 (`memory`, `seed-` ids), never on the mode. e2e opens with `?mari&cumple`,
 then checks the upgrade path (her data, no flag) and a plain friend's phone.
 
+## Sharing a card (v1.2)
+
+"📤" (top-left of a saved card's photo, opposite the ❤️; not on Recuerdos; the back's button row had no room at
+320 px) sends a copy: the first time it asks the sender's name (`ask({ input })`, localStorage `bichidex-name`,
+suggests "Mari" in gift mode, cleared by the reset), then shares `bichidex-<name>.json` (`cardOf`: `kind: 'card'`,
+one `animal`, never a backup). If the share sheet refuses `.json` it tries the same text as `.txt`, then downloads.
+The other person opens it in Ajustes → "🎁 Abrir una carta" (`#receive`, any file type, ≤ 10 MB). `parseCard`
+rebuilds every field from a whitelist (png/webp sticker only); the record gets a **new id** (a `seed-` id would
+switch on gift mode), `from` and `receivedAt`, never `memory`, `fav`, visits or the old number. Received cards keep
+shiny, show "🎁 De …" in the rarity line and 🎁 on the tile, fill the album, and never count for achievements,
+letters, recap or the backup reminder (`catches` skips `from`; the favourites achievement too).
+Not yet tried on a real phone: whether Android's share sheet takes the `.json` (else the `.txt` path).
+
 ## Gift features
 
 - **Birthday surprise:** `#bday` overlay ("¡Feliz cumpleaños Mari! Te quiero ❤️", CSS confetti) shows on the

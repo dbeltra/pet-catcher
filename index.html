@@ -73,6 +73,7 @@
     <p class="hint">Tus bichitos solo viven en este móvil. Guarda una copia de vez en cuando 💛</p>
     <button id="backup">💾 Guardar copia</button>
     <label class="restore">📂 Restaurar una copia<input id="restore" type="file" accept="application/json,.json" hidden></label>
+    <label class="restore">🎁 Abrir una carta<input id="receive" type="file" hidden></label>
     <button id="open-letters">💌 Cartas</button>
     <button id="open-years">📅 Mis años</button>
     <button id="sound"></button>
@@ -133,6 +134,7 @@
     <img class="ask-pic" alt="" hidden>
     <h2></h2>
     <p></p>
+    <input class="ask-input" maxlength="30" hidden>
     <div class="ask-actions"><button class="no"></button><button class="yes"></button></div>
   </dialog>
 
@@ -190,6 +192,7 @@
       <span class="foil"></span>
       <div class="sticker-wrap"><img class="sticker" alt=""><span class="ribbon">Recuerdo</span></div>
       <button class="fav" aria-label="Favorito"></button>
+      <button class="send" aria-label="Enviar a alguien" hidden>📤</button>
       <input class="name" maxlength="40" aria-label="Nombre" autocomplete="off">
       <label class="species-row">
         <span class="emoji" aria-hidden="true"></span>

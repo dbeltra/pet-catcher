@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { calendarPeriod, FRIENDS_RECAP_FIRST, achievementTitle, recapPeriod, recapYearAt, dueRecap, recapStats, minutesToSeeAgain, pointInPolygon, innerPoint, clipMask, needsBackupReminder, catchCount, clusterPoints, SORTS, sortAnimals, FRIEND_LEVELS, friendshipOf, nextFriendship, PATTERNS, patternFor, FOILS, foilFor, timeOfDay, isMilestone, keepComponent, readExif, numberAll, fmtNo, SHINY_CHANCE, rollShiny, ACHIEVEMENTS, unlockedIds, timesSeen, lastSeen, RARITIES, rarityOf, rarityFor, albumSlots, TRAITS, randomTraits, traitLabel, traitKey, normalize, byNewest, parseBackup, PASTELS, pastelFor, randomName, pickAnimal, placeName, speciesCounts, cleanSpecies, emojiFor, UNKNOWN, maskValueAt, maskBBox, applyMask } from './lib.mjs';
+import { cardOf, parseCard, calendarPeriod, FRIENDS_RECAP_FIRST, achievementTitle, recapPeriod, recapYearAt, dueRecap, recapStats, minutesToSeeAgain, pointInPolygon, innerPoint, clipMask, needsBackupReminder, catchCount, clusterPoints, SORTS, sortAnimals, FRIEND_LEVELS, friendshipOf, nextFriendship, PATTERNS, patternFor, FOILS, foilFor, timeOfDay, isMilestone, keepComponent, readExif, numberAll, fmtNo, SHINY_CHANCE, rollShiny, ACHIEVEMENTS, unlockedIds, timesSeen, lastSeen, RARITIES, rarityOf, rarityFor, albumSlots, TRAITS, randomTraits, traitLabel, traitKey, normalize, byNewest, parseBackup, PASTELS, pastelFor, randomName, pickAnimal, placeName, speciesCounts, cleanSpecies, emojiFor, UNKNOWN, maskValueAt, maskBBox, applyMask } from './lib.mjs';
 import { seedTraits, NOTES, DATE_NOTES, dueNotes, noteText, noteWhy, SEEDS } from './gift.mjs';
 
 assert.equal(randomName('m', () => 0), 'Don Churro');
@@ -323,6 +323,31 @@ assert.equal(alpha(6, 5), 0);
   assert.equal(r.bestDay.n, 2); // a and b on 6 March
   assert.equal(r.letters, 1);
   assert.equal(recapStats(all.slice(0, 4), start, end), null); // < 5 catches: no recap
+}
+
+// Sharing a card (v1.2): only the listed fields travel, and backups and cards never pass for each other.
+{
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const a = normalize({ id: 'seed-kurko', memory: true, fav: true, no: 7, visits: [{ at: 1 }], name: 'Don Churro', species: 'gato', gender: 'm',
+    traits: [{ name: 'Glotón', stars: 4 }], shiny: true, takenAt: 5, place: 'Sitges, Garraf', location: { lat: 41, lon: 1 }, country: 'es' });
+  const text = JSON.stringify(cardOf(a, 'David', png, '1.2.0'));
+  const c = parseCard(text);
+  assert.deepEqual(c, { from: 'David', name: 'Don Churro', species: 'gato', gender: 'm', traits: [{ name: 'Glotón', stars: 4 }], shiny: true,
+    takenAt: 5, place: 'Sitges, Garraf', location: { lat: 41, lon: 1 }, country: 'es', sticker: png });
+  assert.ok(!('id' in c) && !('memory' in c) && !('visits' in c) && !('no' in c) && !('fav' in c));
+  assert.throws(() => parseBackup(text));
+  assert.throws(() => parseCard(JSON.stringify({ app: 'pet-catcher', animals: [{ id: 'x', sticker: png }] })));
+  assert.throws(() => parseCard('nope'));
+  const evil = JSON.parse(text);
+  evil.animal.sticker = 'data:image/svg+xml;base64,PHN2Zz4=';
+  assert.throws(() => parseCard(JSON.stringify(evil)));
+  evil.animal = { ...JSON.parse(text).animal, traits: [{ name: 'X', stars: 99 }, 'bad', { name: 'Y', stars: -3 }, { name: 'Z' }, { name: 'W', stars: 2 }], gender: 'q', location: { lat: 'a' } };
+  const e = parseCard(JSON.stringify(evil));
+  assert.deepEqual([e.traits, e.gender, e.location], [[{ name: 'X', stars: 5 }, { name: 'Y', stars: 1 }, { name: 'Z', stars: 1 }], 'x', null]);
+  // A received card fills the album but unlocks nothing (shiny, favourites).
+  const got = normalize({ ...c, id: 'r1', fav: true });
+  assert.deepEqual(unlockedIds([got]), []);
+  assert.equal(albumSlots([got]).find(s => s.species === 'gato').count, 1);
 }
 
 console.log('ok');

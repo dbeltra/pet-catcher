@@ -113,6 +113,20 @@ f.onload = async () => {
     const diary = `${d.querySelectorAll('#diary-list li').length}entries,first=${d.querySelector('#diary-list li:last-child strong').textContent.includes('atrapado')},map=${!!d.querySelector('#diary-map .leaflet-interactive')}`;
     d.querySelector('#diary .close').click();
     await sleep(400);
+    // Send this card (v1.2): asks the name once (her phone suggests Mari), then the share sheet gets the card file.
+    let cardFile;
+    w.navigator.canShare = () => true;
+    w.navigator.share = async ({ files }) => { cardFile = { name: files[0].name, text: await files[0].text() }; };
+    d.querySelector('.sticker-wrap').click(); // back to the front: the 📤 sits on the photo
+    await wait('cat front', () => !d.querySelector('.card.show-back'), 5000);
+    await sleep(400);
+    d.querySelector('.card .send').click();
+    await wait('ask name', () => d.querySelector('#ask').open && !d.querySelector('#ask .ask-input').hidden, 5000);
+    const suggested = d.querySelector('#ask .ask-input').value;
+    d.querySelector('#ask .ask-input').value = 'Mari';
+    d.querySelector('#ask .yes').click();
+    await wait('card sent', () => cardFile, 10000);
+    const sentShiny = JSON.parse(cardFile.text).animal.shiny;
     await sleep(600);
     await swipe(w, d.querySelector('.card'), 0, -200); // swipe up closes too
     await wait('back 2', () => !d.querySelector('#list').hidden, 5000);
@@ -299,8 +313,24 @@ f.onload = async () => {
     const plain = `welcome=${welcome},tiles=${d4.querySelectorAll('.tile').length},bday=${!d4.querySelector('#bday').hidden},letters=${!d4.querySelector('#open-letters').hidden},years=${!d4.querySelector('#open-years').hidden},neutral=${titles.includes('Ave nocturna') && !titles.includes('Viajera')},flag=${f.contentWindow.localStorage.getItem('bichidex-gift')}`;
     if (giftUpgrade !== 'Kurko+Kiffy,flag=1,letters=true') throw new Error('gift upgrade: ' + giftUpgrade);
     if (plain !== 'welcome=¡Hola! Esto es Bichidex,tiles=0,bday=false,letters=false,years=true,neutral=true,flag=null') throw new Error('plain app: ' + plain);
+    // The friend opens Mari's card: a copy with "🎁 De Mari", in the album, no achievement.
+    const rt2 = new DataTransfer(); rt2.items.add(new File([cardFile.text], cardFile.name, { type: 'application/json' }));
+    const recv = d4.querySelector('#receive'); recv.files = rt2.files;
+    d4.querySelector('#tabs [data-tab=grid]').click();
+    await sleep(600);
+    recv.dispatchEvent(new Event('change'));
+    await wait('received card', () => !d4.querySelector('#view').hidden && d4.querySelector('#view .card .rarity')?.textContent.includes('🎁 De Mari'), 10000);
+    const recCard = d4.querySelector('#view .card');
+    const received = `${cardFile.name.split('.').pop()},tag=${recCard.querySelector('.rarity').textContent.replace(/^.*· /, '')},shinyKept=${recCard.querySelector('.rarity').textContent.includes('Shiny') === sentShiny},suggested=${suggested}`;
+    f.contentWindow.history.back();
+    await wait('list after card', () => !d4.querySelector('#list').hidden, 5000);
+    d4.querySelector('#tabs [data-tab=album]').click();
+    await wait('album 2', () => !d4.querySelector('#album').hidden, 5000);
+    await sleep(400);
+    const recAlbum = `${d4.querySelector('#album-progress').textContent},${d4.querySelector('#badges-title').textContent}`;
+    if (recAlbum !== '1 / 31 especies,🏅 Logros 0 / 17' || !received.includes('tag=🎁 De Mari')) throw new Error(`received card: ${received} ${recAlbum}`);
 
-    log(`OK giftUpgrade=${giftUpgrade} plain=[${plain}] tooSoon=${tooSoon} diary=${diary} kurko=${kurkoTraits} sortByName=${sortOk} stayedOnBack=${stayedOnBack} lastSeen="${lastSeen}" letters=[${letters.join(' | ')}] kept=${kept} gender[${nameBefore} → ${nameAfter} femTitle=${femTitle} noMarkOnTile=${noMarkOnTile} traits=${traitsNow}] reset=${reset} ${summary} shiny=${shinyToast}/${shinyCard}/${shinyTile} closeFromBack=ok swipes=ok swipeFromInput=ok sameHeight=${sameHeight} firstBadge=${firstBadge} loyal=${loyal} badges="${badges}" album="${album}" rarity=${rarity} traits=${before}=${traits} oneRow=${oneRow} stars=${stars} bday="${bday}" ${info} memories=${names(d).filter(n => n === 'Kurko' || n === 'Kiffy').length} memoryRelease=${memoryRelease} hearts=${hearts} pins=${pins} backup=${JSON.parse(saved).animals.length} tiles=${d.querySelectorAll('.tile').length}`);
+    log(`OK received=[${received}] recAlbum=${recAlbum} giftUpgrade=${giftUpgrade} plain=[${plain}] tooSoon=${tooSoon} diary=${diary} kurko=${kurkoTraits} sortByName=${sortOk} stayedOnBack=${stayedOnBack} lastSeen="${lastSeen}" letters=[${letters.join(' | ')}] kept=${kept} gender[${nameBefore} → ${nameAfter} femTitle=${femTitle} noMarkOnTile=${noMarkOnTile} traits=${traitsNow}] reset=${reset} ${summary} shiny=${shinyToast}/${shinyCard}/${shinyTile} closeFromBack=ok swipes=ok swipeFromInput=ok sameHeight=${sameHeight} firstBadge=${firstBadge} loyal=${loyal} badges="${badges}" album="${album}" rarity=${rarity} traits=${before}=${traits} oneRow=${oneRow} stars=${stars} bday="${bday}" ${info} memories=${names(d).filter(n => n === 'Kurko' || n === 'Kiffy').length} memoryRelease=${memoryRelease} hearts=${hearts} pins=${pins} backup=${JSON.parse(saved).animals.length} tiles=${d.querySelectorAll('.tile').length}`);
     document.title = 'done';
   } catch (e) { log('FAIL ' + e.message); }
 };
