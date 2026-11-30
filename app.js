@@ -1,5 +1,6 @@
 import { FilesetResolver, ObjectDetector, InteractiveSegmenter } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/vision_bundle.mjs';
-import { recapPeriod, recapYearAt, dueRecap, recapStats, BIRTHDAY, RECAP_FIRST, minutesToSeeAgain, innerPoint, clipMask, seedTraits, needsBackupReminder, catchCount, clusterPoints, SORTS, sortAnimals, friendshipOf, nextFriendship, dueNotes, noteText, noteWhy, patternFor, foilFor, timeOfDay, isMilestone, keepComponent, readExif, COCO_ES, EMOJI, UNKNOWN, SEEDS, numberAll, fmtNo, rollShiny, ACHIEVEMENTS, unlockedIds, timesSeen, lastSeen, RARITY_LABEL, rarityFor, albumSlots, TRAITS, randomTraits, traitLabel, traitKey, GENDERS, GENDER_ICONS, emojiFor, pastelFor, cleanSpecies, normalize, byNewest, parseBackup, randomName, pickAnimal, placeName, speciesCounts, maskValueAt, maskBBox, applyMask } from './lib.mjs';
+import { calendarPeriod, FRIENDS_RECAP_FIRST, achievementTitle, recapPeriod, recapYearAt, dueRecap, recapStats, RECAP_FIRST, minutesToSeeAgain, innerPoint, clipMask, needsBackupReminder, catchCount, clusterPoints, SORTS, sortAnimals, friendshipOf, nextFriendship, patternFor, foilFor, timeOfDay, isMilestone, keepComponent, readExif, COCO_ES, EMOJI, UNKNOWN, numberAll, fmtNo, rollShiny, ACHIEVEMENTS, unlockedIds, timesSeen, lastSeen, RARITY_LABEL, rarityFor, albumSlots, TRAITS, randomTraits, traitLabel, traitKey, GENDERS, GENDER_ICONS, emojiFor, pastelFor, cleanSpecies, normalize, byNewest, parseBackup, randomName, pickAnimal, placeName, speciesCounts, maskValueAt, maskBBox, applyMask } from './lib.mjs';
+import { seedTraits, dueNotes, noteText, noteWhy, SEEDS, DAVID_MESSAGE } from './gift.mjs';
 
 // Pinned to 0.10.x: 1.0 replaced the keypoint API of InteractiveSegmenter with strokes.
 const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/wasm';
@@ -73,10 +74,27 @@ async function getAllMeta() {
   return Object.fromEntries(keys.map((k, i) => [k, values[i]]));
 }
 
+// ---------- gift mode ----------
+// Bichidex was David's birthday gift to Mari; friends use the same app without the personal parts (gift.mjs).
+// It is her phone when her data says so (Kurko or Kiffy in the database, also after a restore of her backup),
+// or the saved flag (the reset keeps it, so a reset brings Kurko and Kiffy back), or the app opens with ?mari.
+// Never stored as "no": one wrong answer must not stick. Protections stay on the records themselves
+// (`memory`, the `seed-` ids), so a wrong answer can never make Kurko deletable.
+const GIFT_KEY = 'bichidex-gift';
+let gift = false;
+try { gift = localStorage.getItem(GIFT_KEY) === '1'; } catch {}
+if (new URLSearchParams(location.search).has('mari')) gift = true;
+async function detectGift() {
+  if (!gift) gift = (await getAll()).some(a => String(a.id).startsWith('seed-'));
+  if (gift) try { localStorage.setItem(GIFT_KEY, '1'); } catch {}
+  $('#open-letters').hidden = !gift;
+}
+
 // Her past pets are part of the app: any that is missing (first open, cleared data) comes back.
 // A memory still showing an older seed photo (the emoji placeholder) gets the new one, unless the photo was
 // changed by hand ("📷 Foto" sets `customPhoto`).
 async function ensureMemories() {
+  if (!gift) return;
   const have = new Map((await getAll()).map(a => [a.id, a]));
   for (const s of SEEDS) {
     const a = have.get(s.id);
@@ -107,7 +125,7 @@ async function ensureThumbs() {
 
 // Every record gets its collection number once (see numberAll). Run on start, after a keep and a restore.
 async function numberRecords() {
-  for (const a of numberAll(await getAll())) await put(a);
+  for (const a of numberAll(await getAll(), SEEDS.map(s => s.id))) await put(a);
 }
 
 // ---------- image work ----------
@@ -963,7 +981,7 @@ function renderAlbum(all) {
     const el = $('#badge-tpl').content.firstElementChild.cloneNode(true);
     el.classList.toggle('got', unlocked.has(x.id));
     el.querySelector('.emoji').textContent = x.emoji;
-    el.querySelector('.title').textContent = x.title;
+    el.querySelector('.title').textContent = achievementTitle(x, gift);
     el.querySelector('.desc').textContent = x.desc;
     return el;
   }));
@@ -1343,7 +1361,13 @@ function confetti(box = $('#confetti'), n = 90) {
   }));
 }
 
+// Friends get the same layer as a welcome instead (same `bday-seen` flag, same button: it also asks iOS for the tilt).
 function showBirthday() {
+  if (!gift) {
+    $('#bday h2').textContent = '¡Hola! Esto es Bichidex';
+    $('#bday .bday-love').textContent = 'Haz una foto a un animal y guárdalo como una carta en tu colección 🐾';
+    Object.assign($('#bday .bday-cake'), { src: 'icon-192.png?v=9' }).style.borderRadius = '22%';
+  }
   $('#bday').hidden = false;
   confetti();
 }
@@ -1371,7 +1395,7 @@ $('#sound').onclick = () => {
 // Kurko and Kiffy back). Two confirmations; the downloaded models stay cached (they are not her data).
 $('#reset').onclick = async () => {
   $('#settings').close();
-  if (!await ask({ title: '¿Restablecer Bichidex?', text: 'Se borrarán todos tus bichitos, notas y logros. Kurko y Kiffy volverán.', yes: 'Seguir', danger: true })) return;
+  if (!await ask({ title: '¿Restablecer Bichidex?', text: `Se borrarán todos tus bichitos${gift ? ', notas' : ''} y logros.${gift ? ' Kurko y Kiffy volverán.' : ''}`, yes: 'Seguir', danger: true })) return;
   if (!await ask({ title: '¿Seguro del todo?', text: 'No se puede deshacer. Si quieres conservarlos, cancela y guarda antes una copia.', yes: '🗑️ Borrar todo', danger: true })) return;
   (await db).close();
   await new Promise(res => { const r = indexedDB.deleteDatabase('pet-catcher'); r.onsuccess = r.onerror = r.onblocked = res; });
@@ -1389,7 +1413,7 @@ async function checkAchievements() {
   if (!before) return;
   const fresh = ACHIEVEMENTS.filter(x => now.includes(x.id) && !before.includes(x.id));
   if (fresh.length) {
-    toast(`🏅 ¡Logro desbloqueado! ${fresh.map(x => `${x.emoji} ${x.title}`).join(' · ')}`);
+    toast(`🏅 ¡Logro desbloqueado! ${fresh.map(x => `${x.emoji} ${achievementTitle(x, gift)}`).join(' · ')}`);
     sfx('levelup');
     confetti($('#burst'), 60);
     setTimeout(() => $('#burst').replaceChildren(), 4500);
@@ -1405,7 +1429,7 @@ async function checkNotes() {
   // Only on the list screen: never over a card, a catch in progress, the birthday screen or another dialog.
   if (noteBusy || !$('#bday').hidden || !$('#view').hidden || document.querySelector('dialog[open]')) return;
   const opened = (await getMeta('notes-opened')) ?? [];
-  const [next] = dueNotes(await getAll(), Date.now(), opened.map(o => o.id));
+  const [next] = gift ? dueNotes(await getAll(), Date.now(), opened.map(o => o.id)) : [];
   if (!next) return checkRecap(); // no letter waiting: maybe her yearly recap, then a backup reminder
   noteBusy = true;
   const d = $('#letter');
@@ -1452,21 +1476,23 @@ $('#open-letters').onclick = async () => {
 };
 
 // ---------- "Tu año en Bichidex": the yearly recap as story slides (v0.24) ----------
-const DAVID_MESSAGE = 'Gracias por otro año atrapando bichitos conmigo ❤️';
 const PERSONALITY = {
-  night: { emoji: '🌙', label: 'Atrapadora nocturna', text: n => `${n} capturas con la luna fuera` },
-  early: { emoji: '🌅', label: 'Madrugadora', text: n => `${n} capturas antes de las 8` },
-  weekend: { emoji: '🧺', label: 'Atrapadora de finde', text: n => `${n} capturas en fin de semana` },
-  day: { emoji: '☀️', label: 'Atrapadora de día', text: n => `${n} capturas a plena luz` },
+  night: { emoji: '🌙', label: ['Atrapadora nocturna', 'Ave nocturna'], text: n => `${n} capturas con la luna fuera` },
+  early: { emoji: '🌅', label: ['Madrugadora', 'Ave madrugadora'], text: n => `${n} capturas antes de las 8` },
+  weekend: { emoji: '🧺', label: ['Atrapadora de finde', 'Fan del finde'], text: n => `${n} capturas en fin de semana` },
+  day: { emoji: '☀️', label: ['Atrapadora de día', 'Fan del sol'], text: n => `${n} capturas a plena luz` },
 };
 const fmtDay = t => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
 const fmtPeriod = ({ start, end }) => `${new Date(start).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })} – ${new Date(end - 1).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}`;
 
+// Her recap runs birthday to birthday (from 2027); friends get calendar years (from 2026).
+const period = y => (gift ? recapPeriod : calendarPeriod)(y);
+const recapFirst = () => (gift ? RECAP_FIRST : FRIENDS_RECAP_FIRST);
 let recapSkip = false; // "Luego": not again until the app is reopened
 async function checkRecap() {
   if (recapSkip || noteBusy || !$('#bday').hidden || !$('#view').hidden || document.querySelector('dialog[open], .recap')) return checkBackup();
-  const y = dueRecap(Date.now(), (await getMeta('recaps-seen')) ?? []);
-  const p = y && recapPeriod(y);
+  const y = dueRecap(Date.now(), (await getMeta('recaps-seen')) ?? [], period, recapFirst());
+  const p = y && period(y);
   const stats = p && recapStats(await getAll(), p.start, p.end, (await getMeta('notes-opened')) ?? []);
   if (!stats) return checkBackup();
   noteBusy = true;
@@ -1478,14 +1504,14 @@ async function checkRecap() {
 // Finished years with enough catches, for Ajustes → "Mis años".
 async function recapYears() {
   const all = await getAll(), years = [];
-  for (let y = recapYearAt(Date.now()); y >= RECAP_FIRST; y--) { const p = recapPeriod(y); if (recapStats(all, p.start, p.end)) years.push(y); }
+  for (let y = recapYearAt(Date.now(), period); y >= recapFirst(); y--) { const p = period(y); if (recapStats(all, p.start, p.end)) years.push(y); }
   return years;
 }
 
 // year: a finished recap year; 'now' (only with ?recap, for testing): from the last birthday until today.
 async function openRecap(year) {
   const all = await getAll();
-  const p = year === 'now' ? { start: recapPeriod(recapYearAt(Date.now()) + 1).start, end: Date.now() + 1 } : recapPeriod(year);
+  const p = year === 'now' ? { start: period(recapYearAt(Date.now(), period) + 1).start, end: Date.now() + 1 } : period(year);
   const st = recapStats(all, p.start, p.end, (await getMeta('notes-opened')) ?? []);
   if (!st) return toast('Todavía no hay bastantes capturas para un resumen (mínimo 5) 🐾');
   if (year !== 'now') await setMeta('recaps-seen', [...new Set([...((await getMeta('recaps-seen')) ?? []), year])]);
@@ -1498,7 +1524,7 @@ async function openRecap(year) {
 
   // Each slide: [background, ...children]. Slides without data are left out.
   const slides = [
-    ['sunrise', el('p', 'r-kicker', fmtPeriod(p)), el('div', 'r-cardback', 'Bichidex ✿'), el('h2', 'r-title', 'Mari, este es tu año en Bichidex'), el('p', 'r-text', 'Toca para seguir →')],
+    ['sunrise', el('p', 'r-kicker', fmtPeriod(p)), el('div', 'r-cardback', 'Bichidex ✿'), el('h2', 'r-title', gift ? 'Mari, este es tu año en Bichidex' : 'Este es tu año en Bichidex'), el('p', 'r-text', 'Toca para seguir →')],
     ['butter', el('p', 'r-kicker', 'Este año has atrapado'), count(st.total), el('p', 'r-text', st.total === 1 ? 'bichito' : 'bichitos'), el('div', 'r-rain')],
     ['mint', el('p', 'r-kicker', 'De'), count(st.speciesCount), el('p', 'r-text', 'especies distintas'),
       ...(st.newSpecies ? [el('p', 'r-pill', `+${st.newSpecies} nuevas en tu álbum 📖`)] : []),
@@ -1513,12 +1539,12 @@ async function openRecap(year) {
     ...(st.places ? [['pistachio', el('p', 'r-kicker', 'Has atrapado en'), count(st.places), el('p', 'r-text', st.places === 1 ? 'lugar' : 'lugares'),
       Object.assign(el('ol', 'r-places'), {})]] : []),
     ['night', el('p', 'r-kicker', 'Tu forma de atrapar'), el('div', 'r-emoji', PERSONALITY[st.personality.key].emoji),
-      el('h2', 'r-title', PERSONALITY[st.personality.key].label), el('p', 'r-text', PERSONALITY[st.personality.key].text(st.personality.n))],
+      el('h2', 'r-title', PERSONALITY[st.personality.key].label[gift ? 0 : 1]), el('p', 'r-text', PERSONALITY[st.personality.key].text(st.personality.n))],
     ...(st.bestDay ? [['butter', el('p', 'r-kicker', 'Tu día más bichero'), el('h2', 'r-title', fmtDay(st.bestDay.at)),
       el('p', 'r-text', `${st.bestDay.n} capturas en un día`), Object.assign(el('div', 'r-row'), {})]] : []),
     ['mint', el('p', 'r-kicker', 'Por el camino'), el('p', 'r-stat', `🏅 ${unlocked} logros`), ...(st.letters ? [el('p', 'r-stat', `💌 ${st.letters} ${st.letters === 1 ? 'carta' : 'cartas'}`)] : []),
       ...(st.shinies ? [el('p', 'r-stat', `🌈 ${st.shinies} ${st.shinies === 1 ? 'shiny' : 'shinies'}`)] : [])],
-    ['sunset', el('div', 'r-emoji', '💛'), el('p', 'r-message', DAVID_MESSAGE), el('p', 'r-text', '— David')],
+    ...(gift ? [['sunset', el('div', 'r-emoji', '💛'), el('p', 'r-message', DAVID_MESSAGE), el('p', 'r-text', '— David')]] : []),
     ['butter', el('p', 'r-kicker', `Mi año en Bichidex`), Object.assign(el('div', 'r-summary'), {}),
       Object.assign(el('button', 'r-share', '💾 Guardar imagen'), {}), Object.assign(el('button', 'r-done', 'Cerrar'), {})],
   ];
@@ -1580,7 +1606,7 @@ async function openRecap(year) {
   root.querySelector('.recap-close').onclick = close;
   stage.addEventListener('click', e => {
     if (e.target.closest('.r-done')) close();
-    if (e.target.closest('.r-share')) shareRecap(st, p, year === 'now' ? recapYearAt(Date.now()) + 1 : year);
+    if (e.target.closest('.r-share')) shareRecap(st, p, year === 'now' ? recapYearAt(Date.now(), period) + 1 : year);
   });
   go(0);
 }
@@ -1624,7 +1650,7 @@ async function shareRecap(st, p, year) {
 $('#open-years').onclick = async () => {
   const years = await recapYears();
   $('#settings').close();
-  if (!years.length) return toast(`Tu primer resumen llegará el ${BIRTHDAY.day} de octubre de ${Math.max(RECAP_FIRST, recapYearAt(Date.now()) + 1)} 🎁`);
+  if (!years.length) { const at = period(Math.max(recapFirst(), recapYearAt(Date.now(), period) + 1)).end; return toast(`Tu primer resumen llegará el ${fmtDay(at)} de ${new Date(at).getFullYear()} 🎁`); }
   if (years.length === 1) return openRecap(years[0]);
   const pick = await ask({ title: '📅 Mis años', text: `Tienes ${years.length} resúmenes. ¿Ver el último (${years[0]})?`, yes: `Ver ${years[0]}`, no: `Ver ${years[1]}` });
   openRecap(pick ? years[0] : years[1]);
@@ -1677,8 +1703,11 @@ try { seen = localStorage.getItem('bday-seen') === '1'; } catch {}
 // The greeting waits for the installed app: David installs it on her phone from the browser without
 // seeing it, and the first time she opens it from the home screen it is there. ?cumple forces it anywhere.
 const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-if ((installed && !seen) || new URLSearchParams(location.search).has('cumple')) showBirthday();
-ensureMemories().then(numberRecords).catch(console.error).finally(() => {
+detectGift().then(() => {
+  // Her greeting waits for the installed app; a friend's welcome shows on the first open anywhere.
+  if (((installed || !gift) && !seen) || new URLSearchParams(location.search).has('cumple')) showBirthday();
+  return ensureMemories();
+}).then(numberRecords).catch(console.error).finally(() => {
   renderList(); checkAchievements(); ensureThumbs().catch(console.error);
   if (new URLSearchParams(location.search).has('recap')) setTimeout(() => openRecap('now'), 600); // testing: the year so far
 });

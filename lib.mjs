@@ -33,27 +33,16 @@ export const GENDER_ICONS = { m: 'male', f: 'female', x: 'question-mark' }; // a
 export const SHINY_CHANCE = 1 / 15;
 export const rollShiny = (rnd = Math.random) => rnd() < SHINY_CHANCE;
 
-// Her past pets ("recuerdos"). Fixed ids: re-added on every start if missing, never deletable, and a
-// restore never duplicates them. Memories have no catch date; their place is where they lived.
-// `photo` counts versions of the seed file: 1 = the emoji placeholder, 2 = the real photo (v0.11.2).
-// Both lived in Martos (Jaén).
-const MARTOS = { location: { lat: 37.719658366690034, lon: -3.9696664869193734 }, place: 'Martos, Jaén' };
-// Their traits are David's, always 5 stars (`seedTraits`); set on every start, so they never drift.
-export const seedTraits = s => s.traits.map(name => ({ name, stars: 5 }));
-export const SEEDS = [
-  { id: 'seed-kurko', name: 'Kurko', species: 'perro', gender: 'm', traits: ['Glotón', 'Cariñoso', 'Aventurero'], file: 'seed/kurko.png', photo: 2, ...MARTOS },
-  { id: 'seed-kiffy', name: 'Kiffy', species: 'gato', gender: 'm', traits: ['Sigiloso', 'Glotón', 'Temperamental'], file: 'seed/kiffy.png', photo: 2, ...MARTOS },
-];
 
 // Memories first, in their number order (Kurko, then Kiffy); then newest first.
 export const byNewest = (a, b) => (b.memory - a.memory)
   || (a.memory ? (a.no ?? 0) - (b.no ?? 0) : (b.takenAt ?? 0) - (a.takenAt ?? 0));
 
-// Collection number, in catch order: the memories first (in SEEDS order), then by catch time.
+// Collection number, in catch order: the memories first (in `seedIds` order), then by catch time.
 // Gives a `no` to every record without one and returns those records (to save).
-export function numberAll(all) {
+export function numberAll(all, seedIds = []) {
   let next = Math.max(0, ...all.map(a => a.no ?? 0)) + 1;
-  const seedOrder = id => SEEDS.findIndex(s => s.id === id);
+  const seedOrder = id => seedIds.indexOf(id);
   return all.filter(a => !a.no)
     .sort((x, y) => (y.memory - x.memory) || (seedOrder(x.id) - seedOrder(y.id)) || ((x.takenAt ?? 0) - (y.takenAt ?? 0)))
     .map(a => Object.assign(a, { no: next++ }));
@@ -123,17 +112,17 @@ export const lastSeen = a => Math.max(a.takenAt ?? 0, ...a.visits.map(v => v.at)
 export const SEEN_AGAIN_GAP = 30 * 60e3;
 export const minutesToSeeAgain = (a, now) => Math.max(0, Math.ceil((lastSeen(a) + SEEN_AGAIN_GAP - now) / 60e3));
 
-// Achievements (feminine forms: they are for Mari). Her Recuerdos never count as catches.
-const hour = t => new Date(t).getHours();
-const catches = all => all.filter(a => !a.memory && !String(a.id).startsWith('seed-')); // her Recuerdos never count, also if a record lost its flag
+// Achievements. `title` is the feminine form (for Mari); friends see `neutral` where it differs (achievementTitle). Her Recuerdos never count as catches.
+export const hour = t => new Date(t).getHours();
+export const catches = all => all.filter(a => !a.memory && !String(a.id).startsWith('seed-')); // her Recuerdos never count, also if a record lost its flag
 // Every sighting (the catch + its visits) with what it may count for. `live`: taken now (camera, or "¡Otra vez!"),
 // not a gallery photo; `placeLive`: also with the phone's GPS, not a pin set by hand. Records from before v0.23.4
 // have no flags and count as live. Time rules (night, early) need live; place rules (Japan, places) need placeLive.
-const allSightings = all => catches(all).flatMap(a => [{ ...a, at: a.takenAt }, ...a.visits].map(s => {
+export const allSightings = all => catches(all).flatMap(a => [{ ...a, at: a.takenAt }, ...a.visits].map(s => {
   const live = s.live !== false;
   return { at: s.at, place: s.place, country: s.country, live, placeLive: live && !s.placeManual };
 }));
-const sightings = all => allSightings(all).filter(s => s.live && s.at).map(s => s.at);
+export const sightings = all => allSightings(all).filter(s => s.live && s.at).map(s => s.at);
 const places = all => new Set(allSightings(all).filter(s => s.placeLive && s.place).map(s => s.place));
 const speciesCount = all => new Set(catches(all).map(a => a.species).filter(s => s !== UNKNOWN)).size;
 const ofSpecies = (all, s) => catches(all).filter(a => a.species === s).length;
@@ -143,19 +132,20 @@ export const ACHIEVEMENTS = [
   { id: 'fifty', emoji: '🏆', title: 'Gran coleccionista', desc: '50 capturas', test: all => catches(all).length >= 50 },
   { id: 'variety', emoji: '🌈', title: 'Variedad', desc: '5 especies distintas', test: all => speciesCount(all) >= 5 },
   { id: 'half', emoji: '📖', title: 'Medio álbum', desc: '15 especies distintas', test: all => speciesCount(all) >= 15 },
-  { id: 'cats', emoji: '🐱', title: 'Amiga de los gatos', desc: '5 gatos', test: all => ofSpecies(all, 'gato') >= 5 },
-  { id: 'dogs', emoji: '🐶', title: 'Amiga de los perros', desc: '5 perros', test: all => ofSpecies(all, 'perro') >= 5 },
-  { id: 'epic', emoji: '✨', title: 'Épica', desc: 'Atrapa un bichito épico', test: all => catches(all).some(a => rarityOf(a.species) === 'épico') },
+  { id: 'cats', emoji: '🐱', title: 'Amiga de los gatos', neutral: 'Fan de los gatos', desc: '5 gatos', test: all => ofSpecies(all, 'gato') >= 5 },
+  { id: 'dogs', emoji: '🐶', title: 'Amiga de los perros', neutral: 'Fan de los perros', desc: '5 perros', test: all => ofSpecies(all, 'perro') >= 5 },
+  { id: 'epic', emoji: '✨', title: 'Épica', neutral: 'Captura épica', desc: 'Atrapa un bichito épico', test: all => catches(all).some(a => rarityOf(a.species) === 'épico') },
   { id: 'legend', emoji: '🌟', title: 'Leyenda', desc: 'Atrapa un bichito legendario', test: all => catches(all).some(a => rarityOf(a.species) === 'legendario') },
   { id: 'mystery', emoji: '❓', title: 'Misterio', desc: 'Un bichito que nadie conoce', test: all => catches(all).some(a => a.species === UNKNOWN) },
-  { id: 'night', emoji: '🌙', title: 'Atrapadora nocturna', desc: 'Una captura entre las 22 y las 6', test: all => sightings(all).some(t => hour(t) >= 22 || hour(t) < 6) },
-  { id: 'early', emoji: '🌅', title: 'Madrugadora', desc: 'Una captura entre las 6 y las 8', test: all => sightings(all).some(t => hour(t) >= 6 && hour(t) < 8) },
-  { id: 'travel', emoji: '🧭', title: 'Viajera', desc: 'Capturas en 3 lugares', test: all => places(all).size >= 3 },
+  { id: 'night', emoji: '🌙', title: 'Atrapadora nocturna', neutral: 'Ave nocturna', desc: 'Una captura entre las 22 y las 6', test: all => sightings(all).some(t => hour(t) >= 22 || hour(t) < 6) },
+  { id: 'early', emoji: '🌅', title: 'Madrugadora', neutral: 'Ave madrugadora', desc: 'Una captura entre las 6 y las 8', test: all => sightings(all).some(t => hour(t) >= 6 && hour(t) < 8) },
+  { id: 'travel', emoji: '🧭', title: 'Viajera', neutral: 'Espíritu viajero', desc: 'Capturas en 3 lugares', test: all => places(all).size >= 3 },
   { id: 'world', emoji: '✈️', title: 'Trotamundos', desc: 'Capturas en 10 lugares', test: all => places(all).size >= 10 },
-  { id: 'loyal', emoji: '🔁', title: 'Amiga fiel', desc: 'Ve al mismo bichito 3 veces', test: all => catches(all).some(a => timesSeen(a) >= 3) },
+  { id: 'loyal', emoji: '🔁', title: 'Amiga fiel', neutral: 'Amistad fiel', desc: 'Ve al mismo bichito 3 veces', test: all => catches(all).some(a => timesSeen(a) >= 3) },
   { id: 'shiny', emoji: '🌈', title: '¡Un shiny!', desc: 'Atrapa un bichito shiny', test: all => catches(all).some(a => a.shiny) },
   { id: 'heart', emoji: '💖', title: 'Corazón blando', desc: '5 favoritos', test: all => all.filter(a => a.fav).length >= 5 },
 ];
+export const achievementTitle = (x, feminine) => (feminine ? x.title : x.neutral ?? x.title);
 export const unlockedIds = all => ACHIEVEMENTS.filter(x => x.test(all)).map(x => x.id);
 
 export const cleanSpecies = s => s.trim().toLowerCase() || UNKNOWN;
@@ -335,48 +325,6 @@ export function nextFriendship(a) {
   return next ? { ...next, left: next.at - timesSeen(a) } : null;
 }
 
-// ---------- David's letters (v0.19): unlocked by a moment or a date, opened as an envelope ----------
-// Texts are David's, word for word. Moments never count her Recuerdos.
-const inJapan = all => allSightings(all).some(s => s.placeLive && s.country === 'jp'); // a new catch there, not an old photo pinned there
-export const NOTES = [
-  { id: 'first', why: 'Tu primera captura', text: 'Tu primer bichito! Espero que te entretengas mucho con esta app 🙌🏻', test: all => catches(all).length >= 1 },
-  { id: 'ten', why: '10 capturas', text: '10 ya! Aún sigues usando la app?', test: all => catches(all).length >= 10 },
-  { id: 'fifty', why: '50 capturas', text: 'A este paso tienes mas fotos de bichitos que mías 🤔', test: all => catches(all).length >= 50 },
-  { id: 'shiny', why: 'Tu primer shiny', text: 'A quien no le gusta un poco de brilli brilli? ✨', test: all => catches(all).some(a => a.shiny) },
-  { id: 'legend', why: 'Tu primer legendario', text: 'Legendario. Será que hoy es tu dia de suerte?', test: all => catches(all).some(a => rarityOf(a.species) === 'legendario') },
-  { id: 'night', why: 'Una captura de madrugada', text: 'Que haces fotografiando bichos a estas horas? A la camaaaa', test: all => sightings(all).some(t => hour(t) >= 23 || hour(t) < 6) },
-  { id: 'early', why: 'Una captura al amanecer', text: 'Despierta a estas horas seguro que no eres Mari, devuélvele el telefono!', test: all => sightings(all).some(t => hour(t) === 6) },
-  { id: 'friend', why: 'Tu primera amistad de oro', text: 'Vas a ser más amiga de éste bichito que de mi? 😱', test: all => catches(all).some(a => friendshipOf(a)?.key === 'oro') },
-  { id: 'fav', why: 'Tu primer favorito', text: 'Tu también eres mi favorita', test: all => catches(all).some(a => a.fav) },
-  { id: 'japan', why: 'Tu primera captura en Japón', text: 'Quien te iba a decir que volveriamos? 🇯🇵', test: inJapan },
-];
-// Every year on these days (month 1-12). `skip`: years without it (2026: her birthday greeting already says it).
-export const DATE_NOTES = [
-  { key: 'santjordi', why: 'Sant Jordi', month: 4, day: 23, text: 'Feliç Sant Jordi! Te quiero ❤️' },
-  { key: 'navidad', why: 'Navidad', month: 12, day: 25, text: 'Feliz Navidad! 🎄' },
-  { key: 'anonuevo', why: 'Año nuevo', month: 1, day: 1, text: 'Feliz año nuevo! Por muchos mas a tu lado!' },
-  { key: 'cumple', why: 'Tu cumpleaños', month: 10, day: 15, text: 'Feliz cumpleaños! 🎁', skip: [2026] },
-  { key: 'aniversario', why: 'Nuestro aniversario', month: 4, day: 18, text: 'Feliz aniversario! ❤️' },
-];
-// Letters that are due now and not opened yet: [{ id, text }]. Date letters get the year in their id.
-export function dueNotes(all, now, opened) {
-  const d = new Date(now), y = d.getFullYear();
-  return [
-    ...NOTES.filter(n => n.test(all)).map(n => ({ id: n.id, why: n.why, text: n.text })),
-    ...DATE_NOTES.filter(n => n.month === d.getMonth() + 1 && n.day === d.getDate() && !n.skip?.includes(y))
-      .map(n => ({ id: `${n.key}-${y}`, why: `${n.why} ${y}`, text: n.text })),
-  ].filter(n => !opened.includes(n.id));
-}
-// The text of an opened letter, by id (for the "Cartas" list).
-export const noteText = id => (NOTES.find(n => n.id === id) ?? DATE_NOTES.find(n => id.startsWith(`${n.key}-`)))?.text ?? '';
-// Why a letter arrived: "Tu primer shiny", "Sant Jordi 2027"…
-export function noteWhy(id) {
-  const n = NOTES.find(x => x.id === id);
-  if (n) return n.why;
-  const d = DATE_NOTES.find(x => id.startsWith(`${x.key}-`));
-  return d ? `${d.why} ${id.slice(d.key.length + 1)}` : '';
-}
-
 // ---------- sorting the collection (v0.19.8). Her Recuerdos stay first in every order (Kurko, Kiffy). ----------
 export const SORTS = { recent: 'Recientes', no: 'Número', name: 'Nombre', rarity: 'Rareza', friend: 'Amistad' };
 const ORDER = {
@@ -447,9 +395,12 @@ export const clipMask = (mask, fg, inside) => Uint8Array.from(mask, (v, i) => (v
 export const BIRTHDAY = { month: 10, day: 15 };
 export const RECAP_FIRST = 2027, RECAP_MIN = 5;
 export const recapPeriod = y => ({ start: new Date(y - 1, BIRTHDAY.month - 1, BIRTHDAY.day).getTime(), end: new Date(y, BIRTHDAY.month - 1, BIRTHDAY.day).getTime() });
-// The newest finished recap year at `now` (its birthday has come).
-export const recapYearAt = now => { const d = new Date(now), y = d.getFullYear(); return now >= recapPeriod(y).end ? y : y - 1; };
-export const dueRecap = (now, seen) => { const y = recapYearAt(now); return y >= RECAP_FIRST && !seen.includes(y) ? y : null; };
+// Friends (no gift mode) get a calendar year instead: recap Y is 1 Jan Y → 31 Dec Y, shown from 1 Jan Y+1.
+export const FRIENDS_RECAP_FIRST = 2026;
+export const calendarPeriod = y => ({ start: new Date(y, 0, 1).getTime(), end: new Date(y + 1, 0, 1).getTime() });
+// The newest finished recap year at `now` (its period has ended). `period`: recapPeriod (hers) or calendarPeriod.
+export const recapYearAt = (now, period = recapPeriod) => { const y = new Date(now).getFullYear(); return now >= period(y).end ? y : y - 1; };
+export const dueRecap = (now, seen, period = recapPeriod, first = RECAP_FIRST) => { const y = recapYearAt(now, period); return y >= first && !seen.includes(y) ? y : null; };
 
 // Everything the recap shows, for catches and sightings in [start, end). null when there is too little to show.
 export function recapStats(all, start, end, notesOpened = []) {

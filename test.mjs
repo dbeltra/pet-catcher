@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { recapPeriod, recapYearAt, dueRecap, recapStats, minutesToSeeAgain, pointInPolygon, innerPoint, clipMask, seedTraits, needsBackupReminder, catchCount, clusterPoints, SORTS, sortAnimals, FRIEND_LEVELS, friendshipOf, nextFriendship, NOTES, DATE_NOTES, dueNotes, noteText, noteWhy, PATTERNS, patternFor, FOILS, foilFor, timeOfDay, isMilestone, keepComponent, readExif, numberAll, fmtNo, SEEDS, SHINY_CHANCE, rollShiny, ACHIEVEMENTS, unlockedIds, timesSeen, lastSeen, RARITIES, rarityOf, rarityFor, albumSlots, TRAITS, randomTraits, traitLabel, traitKey, normalize, byNewest, parseBackup, PASTELS, pastelFor, randomName, pickAnimal, placeName, speciesCounts, cleanSpecies, emojiFor, UNKNOWN, maskValueAt, maskBBox, applyMask } from './lib.mjs';
+import { calendarPeriod, FRIENDS_RECAP_FIRST, achievementTitle, recapPeriod, recapYearAt, dueRecap, recapStats, minutesToSeeAgain, pointInPolygon, innerPoint, clipMask, needsBackupReminder, catchCount, clusterPoints, SORTS, sortAnimals, FRIEND_LEVELS, friendshipOf, nextFriendship, PATTERNS, patternFor, FOILS, foilFor, timeOfDay, isMilestone, keepComponent, readExif, numberAll, fmtNo, SHINY_CHANCE, rollShiny, ACHIEVEMENTS, unlockedIds, timesSeen, lastSeen, RARITIES, rarityOf, rarityFor, albumSlots, TRAITS, randomTraits, traitLabel, traitKey, normalize, byNewest, parseBackup, PASTELS, pastelFor, randomName, pickAnimal, placeName, speciesCounts, cleanSpecies, emojiFor, UNKNOWN, maskValueAt, maskBBox, applyMask } from './lib.mjs';
+import { seedTraits, NOTES, DATE_NOTES, dueNotes, noteText, noteWhy, SEEDS } from './gift.mjs';
 
 assert.equal(randomName('m', () => 0), 'Don Churro');
 assert.equal(randomName('f', () => 0), 'Doña Galleta');
@@ -24,7 +25,7 @@ assert.equal(traitKey('Saltarina'), 'Saltarina');
 assert.deepEqual(normalize({ id: 'x', fav: true }), { fav: true, traits: [], visits: [], memory: false, shiny: false, gender: 'x', nameAuto: false, id: 'x' });
 {
   const recs = [{ id: 'c2', takenAt: 20 }, { id: 'seed-kiffy', memory: true }, { id: 'c1', takenAt: 10 }, { id: 'seed-kurko', memory: true }].map(normalize);
-  assert.equal(numberAll(recs).length, 4);
+  assert.equal(numberAll(recs, SEEDS.map(s => s.id)).length, 4);
   assert.deepEqual(Object.fromEntries(recs.map(a => [a.id, a.no])), { 'seed-kurko': 1, 'seed-kiffy': 2, c1: 3, c2: 4 });
   assert.deepEqual([...recs].sort(byNewest).map(a => a.id), ['seed-kurko', 'seed-kiffy', 'c2', 'c1']);
   recs.push(normalize({ id: 'c3', takenAt: 30 }));
@@ -36,6 +37,10 @@ assert.deepEqual(seedTraits(SEEDS[0]), [{ name: 'Glotón', stars: 5 }, { name: '
 assert.deepEqual(SEEDS[1].traits, ['Sigiloso', 'Glotón', 'Temperamental']);
 assert.equal(traitLabel('Sigiloso', 'f'), 'Sigilosa');
 assert.ok(SEEDS.every(s => s.place === 'Martos, Jaén' && Math.abs(s.location.lat - 37.7197) < 1e-3 && Math.abs(s.location.lon + 3.9697) < 1e-3));
+{
+  const night = ACHIEVEMENTS.find(x => x.id === 'night'), first = ACHIEVEMENTS.find(x => x.id === 'first');
+  assert.deepEqual([achievementTitle(night, true), achievementTitle(night, false), achievementTitle(first, false)], ['Atrapadora nocturna', 'Ave nocturna', 'Primera captura']);
+}
 assert.equal(rollShiny(() => SHINY_CHANCE - 0.001), true);
 assert.equal(rollShiny(() => SHINY_CHANCE), false);
 
@@ -288,6 +293,11 @@ assert.equal(alpha(6, 5), 0);
   assert.equal(dueRecap(d(2027, 10, 15), []), 2027);
   assert.equal(dueRecap(d(2027, 11, 3), [2027]), null); // already seen
   assert.equal(dueRecap(d(2028, 10, 20), [2027]), 2028);
+  // friends: calendar years, from 2026
+  assert.deepEqual(calendarPeriod(2026), { start: d(2026, 1, 1, 0), end: d(2027, 1, 1, 0) });
+  assert.equal(recapYearAt(d(2026, 12, 31), calendarPeriod), 2025);
+  assert.equal(dueRecap(d(2027, 1, 1, 9), [], calendarPeriod, FRIENDS_RECAP_FIRST), 2026);
+  assert.equal(dueRecap(d(2026, 12, 31), [], calendarPeriod, FRIENDS_RECAP_FIRST), null);
 
   const { start, end } = recapPeriod(2027);
   const mk = (id, o) => normalize({ id, species: 'gato', takenAt: d(2027, 3, 6, 12), ...o });

@@ -55,6 +55,7 @@ title (v0.3) was hard to read.
 | `app.js` | Everything with a DOM: model loading, IndexedDB, the catch flow, rendering. |
 | `version.js` | `self.VERSION`. Loaded by the page (`<script>`) and by the service worker (`importScripts`). |
 | `lib.mjs` | Pure helpers, no DOM: Spanish species map `COCO_ES`, `EMOJI` per species, `cleanSpecies`, `randomName`, `pickAnimal`, `placeName`, `speciesCounts`, mask helpers. |
+| `gift.mjs` | Everything personal, used only in gift mode: `SEEDS` (Kurko, Kiffy), David's letters (`NOTES`, `DATE_NOTES`, `dueNotes`), `DAVID_MESSAGE`. |
 | `test.mjs` | Unit check for `lib.mjs`. Run `node test.mjs` → prints `ok`. |
 | `style.css` | Mobile-first styles, light/dark through `prefers-color-scheme`. The sticker outline is a stack of CSS `drop-shadow`s. |
 | `sw.js` | Service worker: cache-first. Two caches: `shell-<VERSION>` (own files), `cdn-v1` (MediaPipe lib, Leaflet, models, font; hosts in `CDN_HOSTS`). Other origins (Nominatim, map tiles) pass through uncached, so the map has no tiles offline. It is registered with `updateViaCache: 'none'` and installs the shell with `cache: 'reload'`; without both, GitHub Pages' 10 min HTTP cache delays updates or mixes old and new files. |
@@ -145,6 +146,19 @@ Rules that keep it working:
 If the Nominatim lookup fails (no signal), the preview says so and every `renderList` retries the
 lookups one at a time for records that have `location` but no `place`.
 
+## Gift mode (v1.1): one app for Mari and for friends
+
+Same code and URL for everyone. `gift` (in `app.js`, `detectGift()` on start) is true on her phone: her data has a
+`seed-` record (also after restoring her backup), or localStorage `bichidex-gift` is `1` (the reset keeps it), or
+the app opens with `?mari`. It is never stored as false. Without it (friends): no Kurko and Kiffy, no letters
+(Cartas hidden; the chain still goes on to the recap and backup reminder), and instead of the birthday greeting a
+welcome ("¡Hola! Esto es Bichidex", same `#bday` layer and `bday-seen` flag, shown on the first open even in a
+browser tab; its button asks iOS for the tilt). Achievements show `neutral` titles (`achievementTitle`: "Ave
+nocturna", not "Atrapadora nocturna"), the recap personality too; the recap runs by calendar year
+(`calendarPeriod`, from 2026) with no "Mari," and no David slide. Protections stay keyed on the records
+(`memory`, `seed-` ids), never on the mode. e2e opens with `?mari&cumple`,
+then checks the upgrade path (her data, no flag) and a plain friend's phone.
+
 ## Gift features
 
 - **Birthday surprise:** `#bday` overlay ("¡Feliz cumpleaños Mari! Te quiero ❤️", CSS confetti) shows on the
@@ -152,7 +166,7 @@ lookups one at a time for records that have `location` but no `place`.
   tab, so David can install it on her phone without seeing it. It is marked seen (`localStorage` `bday-seen`)
   only when its button is tapped: closing the app without tapping keeps it for next time. Replay: tap the ✿ next to the title, or open with `?cumple` (no button in Ajustes since v0.24.4). (`?shiny` makes every catch shiny, for testing.)
   Its button also asks for `DeviceOrientationEvent.requestPermission()` (iOS needs a tap for the holo tilt).
-- **Recuerdos (her past pets):** `SEEDS` in `lib.mjs` (Kurko 🐶 perro, Kiffy 🐱 gato) with fixed ids
+- **Recuerdos (her past pets):** `SEEDS` in `gift.mjs` (Kurko 🐶 perro, Kiffy 🐱 gato) with fixed ids
   `seed-kurko` / `seed-kiffy`. `ensureMemories()` re-adds any that is missing on **every** start, so they can
   never be lost; the card has no "Liberar" button. They have `memory: true`, `fav: true`, no date (the card says
   "Un recuerdo para siempre"), and the place where they lived: Martos, Jaén (37.7197, -3.9697, set in `SEEDS`;
@@ -248,7 +262,7 @@ lookups one at a time for records that have `location` but no `place`.
   pause during a scroll (`html.scrolling`, set by a scroll listener, cleared 200 ms after; `!important`, or the more
   specific foil rules reset it): scroll work at 6× CPU 1.98 → 0.98 s.
 
-- **David's letters** (`NOTES`, `DATE_NOTES`, `dueNotes` in `lib.mjs`; texts are David's, word for word): moments
+- **David's letters** (`NOTES`, `DATE_NOTES`, `dueNotes` in `gift.mjs`; texts are David's, word for word): moments
   (1st / 10th / 50th catch, 1st shiny, 1st legendario, a sighting 23:00–6:00, a sighting 6:00–7:00, 1st gold
   friendship, 1st favourite, 1st catch in Japan via `country` from the place lookup) and dates every year (Sant
   Jordi 23/4, aniversario 18/4, Navidad, Año nuevo, cumpleaños 15/10 except 2026). Her Recuerdos never count.

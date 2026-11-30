@@ -1,5 +1,5 @@
 <meta charset="utf-8">
-<iframe id="f" src="../index.html?cumple" style="width:400px;height:800px"></iframe>
+<iframe id="f" src="../index.html?mari&cumple" style="width:400px;height:800px"></iframe>
 <script>
 const log = m => fetch('/result?' + encodeURIComponent(m));
 const f = document.getElementById('f');
@@ -275,7 +275,32 @@ f.onload = async () => {
     // In a browser tab (not the installed app) the greeting stays hidden, and it was not marked as seen.
     const reset = `${names(d2).join('+')},greetingInTab=${!d2.querySelector('#bday').hidden},seenFlag=${f.contentWindow.localStorage.getItem('bday-seen')},otherApp=${f.contentWindow.localStorage.getItem('sitges26:other-app')}`;
 
-    log(`OK tooSoon=${tooSoon} diary=${diary} kurko=${kurkoTraits} sortByName=${sortOk} stayedOnBack=${stayedOnBack} lastSeen="${lastSeen}" letters=[${letters.join(' | ')}] kept=${kept} gender[${nameBefore} → ${nameAfter} femTitle=${femTitle} noMarkOnTile=${noMarkOnTile} traits=${traitsNow}] reset=${reset} ${summary} shiny=${shinyToast}/${shinyCard}/${shinyTile} closeFromBack=ok swipes=ok swipeFromInput=ok sameHeight=${sameHeight} firstBadge=${firstBadge} loyal=${loyal} badges="${badges}" album="${album}" rarity=${rarity} traits=${before}=${traits} oneRow=${oneRow} stars=${stars} bday="${bday}" ${info} memories=${names(d).filter(n => n === 'Kurko' || n === 'Kiffy').length} memoryRelease=${memoryRelease} hearts=${hearts} pins=${pins} backup=${JSON.parse(saved).animals.length} tiles=${d.querySelectorAll('.tile').length}`);
+    // Gift mode (v1.1): her phone has no flag yet after the update, only her data. A bare open must still find it.
+    const load = src => new Promise(r => { f.addEventListener('load', r, { once: true }); f.src = src; });
+    f.contentWindow.localStorage.removeItem('bichidex-gift');
+    await load('../index.html');
+    const d3 = f.contentDocument;
+    await wait('gift from her data', () => d3.querySelectorAll('.tile').length === 2, 10000);
+    const giftUpgrade = `${names(d3).join('+')},flag=${f.contentWindow.localStorage.getItem('bichidex-gift')},letters=${!d3.querySelector('#open-letters').hidden}`;
+    // A friend's phone: no flag, no data, no ?mari → the plain app (no memories, no greeting, no letters).
+    await load('about:blank');
+    localStorage.removeItem('bichidex-gift');
+    await new Promise((res, rej) => { const r = indexedDB.deleteDatabase('pet-catcher'); r.onsuccess = res; r.onerror = r.onblocked = () => rej(new Error('db delete blocked')); });
+    await load('../index.html');
+    const d4 = f.contentDocument;
+    await wait('plain app', () => !d4.querySelector('#empty').hidden, 10000);
+    await wait('welcome', () => !d4.querySelector('#bday').hidden, 5000);
+    const welcome = d4.querySelector('#bday h2').textContent;
+    d4.querySelector('#bday button').click();
+    await sleep(1500); // give a wrong seeding or greeting time to show
+    [...d4.querySelectorAll('#tabs button')].find(b => b.textContent.includes('Álbum')).click();
+    await wait('album', () => d4.querySelectorAll('#badges .title').length > 0, 5000);
+    const titles = [...d4.querySelectorAll('#badges .title')].map(t => t.textContent);
+    const plain = `welcome=${welcome},tiles=${d4.querySelectorAll('.tile').length},bday=${!d4.querySelector('#bday').hidden},letters=${!d4.querySelector('#open-letters').hidden},years=${!d4.querySelector('#open-years').hidden},neutral=${titles.includes('Ave nocturna') && !titles.includes('Viajera')},flag=${f.contentWindow.localStorage.getItem('bichidex-gift')}`;
+    if (giftUpgrade !== 'Kurko+Kiffy,flag=1,letters=true') throw new Error('gift upgrade: ' + giftUpgrade);
+    if (plain !== 'welcome=¡Hola! Esto es Bichidex,tiles=0,bday=false,letters=false,years=true,neutral=true,flag=null') throw new Error('plain app: ' + plain);
+
+    log(`OK giftUpgrade=${giftUpgrade} plain=[${plain}] tooSoon=${tooSoon} diary=${diary} kurko=${kurkoTraits} sortByName=${sortOk} stayedOnBack=${stayedOnBack} lastSeen="${lastSeen}" letters=[${letters.join(' | ')}] kept=${kept} gender[${nameBefore} → ${nameAfter} femTitle=${femTitle} noMarkOnTile=${noMarkOnTile} traits=${traitsNow}] reset=${reset} ${summary} shiny=${shinyToast}/${shinyCard}/${shinyTile} closeFromBack=ok swipes=ok swipeFromInput=ok sameHeight=${sameHeight} firstBadge=${firstBadge} loyal=${loyal} badges="${badges}" album="${album}" rarity=${rarity} traits=${before}=${traits} oneRow=${oneRow} stars=${stars} bday="${bday}" ${info} memories=${names(d).filter(n => n === 'Kurko' || n === 'Kiffy').length} memoryRelease=${memoryRelease} hearts=${hearts} pins=${pins} backup=${JSON.parse(saved).animals.length} tiles=${d.querySelectorAll('.tile').length}`);
     document.title = 'done';
   } catch (e) { log('FAIL ' + e.message); }
 };
