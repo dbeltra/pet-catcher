@@ -146,6 +146,16 @@ Rules that keep it working:
 If the Nominatim lookup fails (no signal), the preview says so and every `renderList` retries the
 lookups one at a time for records that have `location` but no `place`.
 
+## Icons (v1.3)
+
+Interface icons are Phosphor duotone (MIT), in one sprite `assets/ph.svg` (`<symbol id="gift">`…, plus `medal-bronze/silver/gold`).
+In markup: `<svg class="i"><use href="assets/ph.svg#gift"/></svg>`. In JS strings, write `:gift:` and render through
+`rich(el, text)` (also used by `toast`, `status`, `button`, `ask`, the recap's `el`): never `textContent` for a string
+with a token. `<option>` text and the WhatsApp share text keep no icons. CSS pseudo-elements use a mask on a single
+file in `assets/ph/` (clock, map-pin, trophy, sparkle). To add an icon: get `<name>-duotone.svg` from
+`@phosphor-icons/core@2.1.1/assets/duotone/` (jsdelivr), add it as a `<symbol>` to the sprite. Kept as they are: species
+emojis (🐱 gato; Phosphor lacks many animals), David's PNG icons in `assets/icons/`, ✿ and ★, and his letters' text.
+
 ## Gift mode (v1.1): one app for Mari and for friends
 
 Same code and URL for everyone. `gift` (in `app.js`, `detectGift()` on start) is true on her phone: her data has a
@@ -386,6 +396,10 @@ python3 -m http.server 8000     # then open http://localhost:8000
 
 `localhost` counts as a secure origin, so the service worker works. On a desktop the file input opens
 a file picker, not the camera. To test on the phone, use the GitHub Pages URL (the phone needs HTTPS).
+
+
+`?demo` (localhost only) adds 12 sample pets once (`addDemo`, ids `demo-1…12`): every rarity, shinies, a received card,
+bronze/silver/gold friends, favourites, places in Spain and Tokyo. Combine with `?mari` for her version. "Restablecer" removes them.
 
 ## Testing
 

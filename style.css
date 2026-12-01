@@ -18,6 +18,8 @@
 /* David's icons in place of emoji; .off = the empty/greyed version */
 .ico { width: 1.3em; height: 1.3em; vertical-align: -.28em; object-fit: contain; }
 .ico.off { filter: grayscale(1); opacity: .3; }
+/* Phosphor icons (assets/ph.svg): sized by the text around them, coloured by it (duotone: a 20% fill + the line) */
+.i { width: 1.2em; height: 1.2em; vertical-align: -.22em; fill: currentColor; flex: none; overflow: visible; }
 .fav { padding: 0; display: grid; place-items: center; } /* no default button padding squeezing the circle on phones */
 .fav .ico { width: 30px; height: 30px; }
 .fab .ico { width: 1.5em; height: 1.5em; vertical-align: -.35em; }
@@ -282,7 +284,7 @@ html.tilt .shiny > .foil::before { animation: shiny-pulse 1.6s ease-in-out infin
   display: inline-block; padding: 1px 8px; border-radius: 999px; opacity: 1 !important; font-weight: 600; color: #4a3412;
   background: linear-gradient(135deg, #ffe08a, #e8b84a); box-shadow: 0 1px 3px rgba(90, 70, 50, .3);
 }
-.milestone .no::before { content: '🏆 '; }
+.milestone .no::before { content: ''; display: inline-block; width: 1.15em; height: 1.15em; margin-right: .25em; vertical-align: -.2em; background: currentColor; -webkit-mask: url(assets/ph/trophy.svg) center / contain no-repeat; mask: url(assets/ph/trophy.svg) center / contain no-repeat; }
 
 
 /* Sparkles on the galaxy, gold and shiny foils: SVG four-point stars used as a MASK on a moving shine, so the stars
@@ -297,7 +299,7 @@ html.tilt .shiny > .foil::before { animation: shiny-pulse 1.6s ease-in-out infin
 @keyframes sparkle-twinkle { 0%, 100% { opacity: .2; } 50% { opacity: 1; } } /* the stars fade in and out (no repaint) */
 
 #card .swipe-hint { margin: 12px 0 0; text-align: center; font-size: .8rem; color: var(--muted); }
-#card .swipe-hint .arrow { font: inherit; font-size: 1.15rem; border: 0; background: none; padding: 2px 4px; cursor: pointer; vertical-align: -.1em; }
+#card .swipe-hint .arrow { font: inherit; font-size: 1.15rem; border: 0; background: none; color: inherit; padding: 2px 4px; cursor: pointer; vertical-align: -.1em; }
 #card .swipe-hint .dismiss { font: inherit; border: 0; background: none; color: inherit; padding: 4px 8px; cursor: pointer; }
 /* Chrome draws a ▾ on inputs with suggestions (datalist); the suggestions still show while typing */
 .card input::-webkit-calendar-picker-indicator { display: none !important; }
@@ -328,7 +330,7 @@ html.tilt .shiny > .foil::before { animation: shiny-pulse 1.6s ease-in-out infin
 }
 @keyframes glow-pulse { 50% { opacity: 1; } }
 .card .ribbon { top: 12px; left: 50%; transform: translateX(-50%); border-radius: 999px; padding: 3px 14px; font-size: .8rem; }
-.card.memory .when::before { content: '💫 '; }
+.card.memory .when::before { -webkit-mask-image: url(assets/ph/sparkle.svg); mask-image: url(assets/ph/sparkle.svg); }
 
 /* ---------- catch / detail ---------- */
 /* The open card is its own full-screen layer: the app behind never scrolls. On a small phone only this layer scrolls. */
@@ -388,7 +390,7 @@ html.tilt .shiny > .foil::before { animation: shiny-pulse 1.6s ease-in-out infin
 /* "Enviar" (v1.2): the photo's other top corner, like the heart (the back's buttons row has no room at 320 px) */
 .send {
   position: absolute; z-index: 3; top: 14px; left: 14px; width: 44px; height: 44px; border: 0; padding: 0;
-  background: none; cursor: pointer; font-size: 26px; line-height: 1; filter: drop-shadow(0 2px 3px rgba(90, 70, 50, .35));
+  background: none; color: #6f6f6f; opacity: .45; cursor: pointer; font-size: 21px; line-height: 1; filter: drop-shadow(0 2px 3px rgba(90, 70, 50, .35)); /* same as the heart */
 }
 .send[hidden] { display: none; }
 
@@ -425,13 +427,14 @@ html.tilt .shiny > .foil::before { animation: shiny-pulse 1.6s ease-in-out infin
 .card .species { font-size: 1.1rem; text-align: center; border-bottom: 0; padding: 2px 0; }
 .card p { margin: 2px 0; color: rgba(90, 70, 50, .75); }
 .card .when-where { font-size: .9rem; }
-.where::before { content: ' · 📍 '; }
+.when::after { content: '·'; margin: 0 .35em; }
+.where::before { content: ''; display: inline-block; width: 1.15em; height: 1.15em; margin-right: .25em; vertical-align: -.2em; background: currentColor; -webkit-mask: url(assets/ph/map-pin.svg) center / contain no-repeat; mask: url(assets/ph/map-pin.svg) center / contain no-repeat; }
 .card .bond { margin: 12px 0 0; font-size: .9rem; font-weight: 600; }
 .card .last-seen { margin: 2px 0 0; font-size: .82rem; }
 /* The 3 buttons of a saved card always on one line: they shrink on narrow phones instead of wrapping */
 .actions.back-actions { margin-top: 10px; flex-wrap: nowrap; gap: 6px; width: 100%; } /* .actions.back-actions: beats the general .actions wrap */
 .actions.back-actions button { flex: 0 1 auto; min-width: 0; white-space: nowrap; padding: 6px clamp(6px, 2.4vw, 10px); font-size: clamp(.72rem, 3.6vw, .9rem); }
-.when::before { content: '🕒 '; }
+.when::before { content: ''; display: inline-block; width: 1.15em; height: 1.15em; margin-right: .25em; vertical-align: -.2em; background: currentColor; -webkit-mask: url(assets/ph/clock.svg) center / contain no-repeat; mask: url(assets/ph/clock.svg) center / contain no-repeat; }
 
 .actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
 .card > .actions { padding-top: 6px; } /* buttons sit at the bottom of the fixed-height card */
@@ -509,7 +512,7 @@ html.tilt .shiny > .foil::before { animation: shiny-pulse 1.6s ease-in-out infin
   background: var(--accent); color: var(--on-accent); border: 2px solid #fff; font: 600 .8rem/20px Fredoka, system-ui, sans-serif; text-align: center;
   box-shadow: 0 2px 4px rgba(0, 0, 0, .3);
 }
-.loc-pin { font-size: 2.2rem; line-height: 1; text-align: center; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .3)); }
+.loc-pin { font-size: 2.2rem; line-height: 1; text-align: center; color: #d9534f; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .3)); }
 /* the place line on a card is a button: tap to set it on the map */
 .card .where { cursor: pointer; text-decoration: underline dotted rgba(90, 70, 50, .35); text-underline-offset: 3px; }
 
@@ -675,7 +678,7 @@ html[data-vt]::view-transition-group(content) { animation: none; }
   clip-path: polygon(0 0, 50% 55%, 100% 0, 100% 100%, 0 100%); }
 .envelope .flap { position: absolute; left: 0; right: 0; top: 0; height: 60%; z-index: 3; background: #f0b98e;
   clip-path: polygon(0 0, 100% 0, 50% 100%); transform-origin: top; transition: transform .5s ease-in-out, z-index 0s .25s; }
-.envelope .seal { position: absolute; left: 50%; top: 50%; z-index: 4; transform: translate(-50%, -50%); font-size: 1.6rem; transition: opacity .2s; }
+.envelope .seal { position: absolute; left: 50%; top: 50%; z-index: 4; transform: translate(-50%, -50%); font-size: 1.6rem; color: #d9534f; transition: opacity .2s; }
 .envelope .paper { position: absolute; left: 10px; right: 10px; top: 10px; bottom: 10px; z-index: 1; border-radius: 8px; padding: 16px 14px;
   background: #fffdf5 repeating-linear-gradient(transparent 0 25px, rgba(90, 70, 50, .08) 25px 26px);
   display: flex; align-items: center; justify-content: center; font-size: 1.05rem; line-height: 1.45; color: #5a4632;

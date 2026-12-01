@@ -5,7 +5,7 @@ const log = m => fetch('/result?' + encodeURIComponent(m));
 const f = document.getElementById('f');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const wait = (step, fn, ms = 120000) => new Promise((res, rej) => { const t0 = Date.now(); const i = setInterval(() => { const v = fn(); if (v) { clearInterval(i); res(v); } else if (Date.now() - t0 > ms) { clearInterval(i); rej(new Error(`timeout at ${step} after ${(Date.now() - t0) / 1000}s, status: ` + f.contentDocument.querySelector('#status')?.textContent)); } }, 250); });
-const btn = (d, text) => [...d.querySelectorAll('.actions button')].find(b => b.textContent.startsWith(text));
+const btn = (d, text) => [...d.querySelectorAll('.actions button')].find(b => b.textContent.trim().startsWith(text)); // labels after their icon
 const names = d => [...d.querySelectorAll('.tile .name')].map(n => n.textContent.replace(/ [♂♀]$/, '')); // without the gender mark
 // A finger swipe on el, in steps (synthetic touch events).
 async function swipe(w, el, dx, dy) {
@@ -38,8 +38,8 @@ f.onload = async () => {
 
     // A memory cannot be released.
     d.querySelector('.tile.memory').click();
-    await wait('memory card', () => btn(d, '📷 Foto'));
-    const memoryRelease = !!btn(d, '🕊️ Liberar');
+    await wait('memory card', () => btn(d, 'Foto'));
+    const memoryRelease = !!btn(d, 'Liberar');
     await sleep(700);
     await swipe(w, d.querySelector('.card'), 0, 200); // swipe down closes
     await wait('back', () => !d.querySelector('#list').hidden && d.querySelectorAll('.tile').length === 2);
@@ -93,15 +93,15 @@ f.onload = async () => {
 
     // Seen again from the card (no photo).
     [...d.querySelectorAll('.tile')].find(t => !t.classList.contains('memory')).click();
-    await wait('cat card', () => btn(d, '👀'));
+    await wait('cat card', () => btn(d, '¡Otra vez!'));
     d.querySelector('.sticker-wrap').click(); // the button is on the back
     await wait('cat back', () => d.querySelector('.card.show-back'), 5000);
     await sleep(500);
-    btn(d, '👀').click(); // just caught: too soon (30-minute rule)
+    btn(d, '¡Otra vez!').click(); // just caught: too soon (30-minute rule)
     const tooSoon = await wait('too soon', () => d.querySelector('#toast').textContent.includes('Ya lo viste hace un rato') && 'yes', 3000).catch(() => 'no');
     const realNow = w.Date.now.bind(w.Date);
     w.Date.now = () => realNow() + 31 * 60e3; // 31 minutes later
-    btn(d, '👀').click();
+    btn(d, '¡Otra vez!').click();
     await wait('seen again', () => !d.querySelector('.card .bond').hidden && d.querySelector('.card .bond').textContent.includes('2 veces'), 15000);
     w.Date.now = realNow;
     const stayedOnBack = !!d.querySelector('.card.show-back'); // ¡Otra vez! is on the back: the card must stay there
@@ -135,12 +135,12 @@ f.onload = async () => {
     // A second photo of the same cat: "Ya lo tenía" adds a visit instead of a new card.
     const dt2 = new DataTransfer(); dt2.items.add(new File([blob], 'cat2.jpg', { type: 'image/jpeg' })); // a FileList can be assigned only once
     input.files = dt2.files; input.dispatchEvent(new Event('change'));
-    await wait('preview 2', () => btn(d, '🔁 Ya lo tenía'));
+    await wait('preview 2', () => btn(d, 'Ya lo tenía'));
     await wait('reveal 2', () => !d.querySelector('#card .cover'), 6000);
-    btn(d, '🔁 Ya lo tenía').click();
+    btn(d, 'Ya lo tenía').click();
     await wait('picker', () => d.querySelector('.pick .tile'));
     d.querySelector('.pick .tile').click();
-    await wait('visit 2', () => !d.querySelector('#list').hidden && d.querySelector('.tile:not(.memory) .meta').textContent.includes('👀3'), 15000);
+    await wait('visit 2', () => !d.querySelector('#list').hidden && d.querySelector('.tile:not(.memory) .meta use[href$="#eye"]') && d.querySelector('.tile:not(.memory) .meta').textContent.endsWith('3'), 15000);
     const loyal = await wait('loyal toast', () => d.querySelector('#toast').textContent.includes('Amiga fiel') && 'yes', 8000).catch(() => 'no');
     const noMarkOnTile = [...d.querySelectorAll('.tile .name')].some(n => n.textContent === nameAfter); // gender only on the back
     const hearts = [...d.querySelectorAll('.tile .heart')].filter(h => !h.hidden).length;
@@ -174,7 +174,7 @@ f.onload = async () => {
     await wait('grid again', () => !d.querySelector('#grid').hidden && names(d).includes('Kurko'), 10000);
     await sleep(800);
     [...d.querySelectorAll('.tile')].find(t => t.querySelector('.name').textContent.startsWith('Kurko')).click();
-    await wait('kurko card', () => btn(d, '📷 Foto'));
+    await wait('kurko card', () => btn(d, 'Foto'));
     const rarity = d.querySelector('.card').dataset.rarity;
     await sleep(700);
     const hFront = d.querySelector('.card').offsetHeight;
@@ -200,7 +200,7 @@ f.onload = async () => {
     await wait('closed from back', () => !d.querySelector('#list').hidden, 5000);
     await sleep(600);
     [...d.querySelectorAll('.tile')].find(t => t.querySelector('.name').textContent.startsWith('Kurko')).click();
-    await wait('kurko again', () => btn(d, '📷'));
+    await wait('kurko again', () => btn(d, 'Foto'));
     await sleep(500);
     w.history.back();
     await wait('back from kurko', () => !d.querySelector('#list').hidden, 5000);
@@ -226,7 +226,7 @@ f.onload = async () => {
     const stickerBefore = d.querySelector('.card .sticker').src;
     const sizeOf = async src => { const i = new Image(); i.src = src; await i.decode(); return [i.naturalWidth, i.naturalHeight]; };
     const [, hBefore] = await sizeOf(stickerBefore);
-    btn(d, '✂️ Recortar otra vez').click();
+    btn(d, 'Recortar otra vez').click();
     await wait('recut photo', () => d.querySelector('#stage .photo'), 5000);
     const pointer = (el, type, fx, fy) => { const r = el.getBoundingClientRect();
       el.dispatchEvent(new w.PointerEvent(type, { bubbles: true, pointerId: 7, clientX: r.left + r.width * fx, clientY: r.top + r.height * fy })); };
@@ -241,7 +241,7 @@ f.onload = async () => {
 
     // Hand cutout (last resort): pinch to zoom, draw an outline in two sections, undo a stray one, Listo.
     await sleep(500);
-    btn(d, '✍️ A mano').click();
+    btn(d, 'A mano').click();
     await wait('hand editor', () => d.querySelector('.hand .hand-canvas')?.clientWidth, 5000);
     await sleep(300);
     const cv = d.querySelector('.hand-canvas'), cr = cv.getBoundingClientRect();
@@ -319,7 +319,7 @@ f.onload = async () => {
     d4.querySelector('#tabs [data-tab=grid]').click();
     await sleep(600);
     recv.dispatchEvent(new Event('change'));
-    await wait('received card', () => !d4.querySelector('#view').hidden && d4.querySelector('#view .card .rarity')?.textContent.includes('🎁 De Mari'), 10000);
+    await wait('received card', () => !d4.querySelector('#view').hidden && d4.querySelector('#view .card .rarity')?.textContent.includes('De Mari'), 10000);
     const recCard = d4.querySelector('#view .card');
     const received = `${cardFile.name.split('.').pop()},tag=${recCard.querySelector('.rarity').textContent.replace(/^.*· /, '')},shinyKept=${recCard.querySelector('.rarity').textContent.includes('Shiny') === sentShiny},suggested=${suggested}`;
     f.contentWindow.history.back();
@@ -327,8 +327,8 @@ f.onload = async () => {
     d4.querySelector('#tabs [data-tab=album]').click();
     await wait('album 2', () => !d4.querySelector('#album').hidden, 5000);
     await sleep(400);
-    const recAlbum = `${d4.querySelector('#album-progress').textContent},${d4.querySelector('#badges-title').textContent}`;
-    if (recAlbum !== '1 / 31 especies,🏅 Logros 0 / 17' || !received.includes('tag=🎁 De Mari')) throw new Error(`received card: ${received} ${recAlbum}`);
+    const recAlbum = `${d4.querySelector('#album-progress').textContent},${d4.querySelector('#badges-title').textContent.trim()}`;
+    if (recAlbum !== '1 / 31 especies,Logros 0 / 17' || !received.includes('De Mari')) throw new Error(`received card: ${received} ${recAlbum}`);
 
     log(`OK received=[${received}] recAlbum=${recAlbum} giftUpgrade=${giftUpgrade} plain=[${plain}] tooSoon=${tooSoon} diary=${diary} kurko=${kurkoTraits} sortByName=${sortOk} stayedOnBack=${stayedOnBack} lastSeen="${lastSeen}" letters=[${letters.join(' | ')}] kept=${kept} gender[${nameBefore} → ${nameAfter} femTitle=${femTitle} noMarkOnTile=${noMarkOnTile} traits=${traitsNow}] reset=${reset} ${summary} shiny=${shinyToast}/${shinyCard}/${shinyTile} closeFromBack=ok swipes=ok swipeFromInput=ok sameHeight=${sameHeight} firstBadge=${firstBadge} loyal=${loyal} badges="${badges}" album="${album}" rarity=${rarity} traits=${before}=${traits} oneRow=${oneRow} stars=${stars} bday="${bday}" ${info} memories=${names(d).filter(n => n === 'Kurko' || n === 'Kiffy').length} memoryRelease=${memoryRelease} hearts=${hearts} pins=${pins} backup=${JSON.parse(saved).animals.length} tiles=${d.querySelectorAll('.tile').length}`);
     document.title = 'done';

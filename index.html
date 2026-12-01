@@ -33,8 +33,8 @@
       <label id="sortbar" hidden><img class="ico" src="assets/icons/filter.png" alt=""><select id="sort" aria-label="Ordenar por"></select></label>
       <nav id="filters" hidden></nav>
       <select id="filter-select" aria-label="Filtrar" hidden></select>
-      <nav id="album-jump" hidden><button class="chip" data-to="#album .progress">📖 Especies</button><button class="chip" data-to="#badges-title">🏅 Logros</button></nav>
-      <button id="open-settings" class="gear" aria-label="Ajustes">⚙️</button>
+      <nav id="album-jump" hidden><button class="chip" data-to="#album .progress"><svg class="i"><use href="assets/ph.svg#book-open"/></svg> Especies</button><button class="chip" data-to="#badges-title"><svg class="i"><use href="assets/ph.svg#medal"/></svg> Logros</button></nav>
+      <button id="open-settings" class="gear" aria-label="Ajustes"><svg class="i"><use href="assets/ph.svg#gear"/></svg></button>
     </div>
   </header>
 
@@ -69,17 +69,17 @@
   <footer id="footer"><span id="version"></span></footer>
 
   <dialog id="settings">
-    <h2>⚙️ Ajustes</h2>
-    <p class="hint">Tus bichitos solo viven en este móvil. Guarda una copia de vez en cuando 💛</p>
-    <button id="backup">💾 Guardar copia</button>
-    <label class="restore">📂 Restaurar una copia<input id="restore" type="file" accept="application/json,.json" hidden></label>
-    <label class="restore">🎁 Abrir una carta<input id="receive" type="file" hidden></label>
-    <button id="open-letters">💌 Cartas</button>
-    <button id="open-years">📅 Mis años</button>
+    <h2><svg class="i"><use href="assets/ph.svg#gear"/></svg> Ajustes</h2>
+    <p class="hint">Tus bichitos solo viven en este móvil. Guarda una copia de vez en cuando <svg class="i"><use href="assets/ph.svg#heart"/></svg></p>
+    <button id="backup"><svg class="i"><use href="assets/ph.svg#floppy-disk"/></svg> Guardar copia</button>
+    <label class="restore"><svg class="i"><use href="assets/ph.svg#folder-open"/></svg> Restaurar una copia<input id="restore" type="file" accept="application/json,.json" hidden></label>
+    <label class="restore"><svg class="i"><use href="assets/ph.svg#gift"/></svg> Abrir una carta<input id="receive" type="file" hidden></label>
+    <button id="open-letters"><svg class="i"><use href="assets/ph.svg#envelope-simple"/></svg> Cartas</button>
+    <button id="open-years"><svg class="i"><use href="assets/ph.svg#calendar-blank"/></svg> Mis años</button>
     <button id="sound"></button>
-    <button id="reset">🗑️ Restablecer la app</button>
+    <button id="reset"><svg class="i"><use href="assets/ph.svg#trash"/></svg> Restablecer la app</button>
     <p id="settings-version" class="hint"></p>
-    <p class="hint credits">Hecho con 💛 por <strong>David Beltrà</strong> · coautor: <strong>Claude</strong> (Anthropic)<br>
+    <p class="hint credits">Hecho con <svg class="i"><use href="assets/ph.svg#heart"/></svg> por <strong>David Beltrà</strong> · coautor: <strong>Claude</strong> (Anthropic)<br>
       <a href="https://github.com/dbeltra/pet-catcher" target="_blank" rel="noopener">github.com/dbeltra/pet-catcher</a></p>
     <form method="dialog"><button class="close" autofocus>Cerrar</button></form>
   </dialog>
@@ -94,7 +94,7 @@
       <img class="bday-cake" src="assets/icons/cake.png" alt="">
       <h2>¡Feliz cumpleaños Mari!</h2>
       <p class="bday-love">Te quiero ❤️</p>
-      <button>¡A atrapar bichitos! 🐾</button>
+      <button>¡A atrapar bichitos! <svg class="i"><use href="assets/ph.svg#paw-print"/></svg></button>
     </div>
   </div>
 
@@ -104,13 +104,13 @@
   </div>
 
   <dialog id="letter">
-    <h2>💌 Tienes una carta</h2>
+    <h2><svg class="i"><use href="assets/ph.svg#envelope-simple"/></svg> Tienes una carta</h2>
     <p class="note-why"></p>
     <button class="envelope" aria-label="Abrir la carta">
       <span class="paper"><span class="note-text"></span></span>
       <span class="pocket"></span>
       <span class="flap"></span>
-      <span class="seal">❤️</span>
+      <span class="seal"><svg class="i"><use href="assets/ph.svg#heart"/></svg></span>
     </button>
     <p class="hint">Toca el sobre para abrirlo</p>
     <form method="dialog"><button class="close">Guardar en mis cartas</button></form>
@@ -124,8 +124,8 @@
   </dialog>
 
   <dialog id="letters">
-    <h2>💌 Mis cartas</h2>
-    <p id="letters-empty" class="hint">Todavía no hay cartas. Llegarán solas… 💛</p>
+    <h2><svg class="i"><use href="assets/ph.svg#envelope-simple"/></svg> Mis cartas</h2>
+    <p id="letters-empty" class="hint">Todavía no hay cartas. Llegarán solas… <svg class="i"><use href="assets/ph.svg#heart"/></svg></p>
     <ul id="letters-list"></ul>
     <form method="dialog"><button class="close">Cerrar</button></form>
   </dialog>
@@ -139,12 +139,12 @@
   </dialog>
 
   <dialog id="locpick">
-    <h2 tabindex="-1" autofocus>📍 ¿Dónde fue?</h2> <!-- focus here, not the search field: no keyboard popping up -->
+    <h2 tabindex="-1" autofocus><svg class="i"><use href="assets/ph.svg#map-pin"/></svg> ¿Dónde fue?</h2> <!-- focus here, not the search field: no keyboard popping up -->
     <form id="loc-search"><input id="loc-q" placeholder="Busca un pueblo, un parque…" autocomplete="off"><button aria-label="Buscar"><img class="ico" src="assets/icons/magnifier.png" alt=""></button></form>
     <div id="pickmap"></div>
     <p class="hint">Toca el mapa para poner el sitio</p>
     <div class="loc-actions">
-      <button id="loc-me">📍 Mi ubicación</button>
+      <button id="loc-me"><svg class="i"><use href="assets/ph.svg#map-pin"/></svg> Mi ubicación</button>
       <button id="loc-cancel">Cancelar</button>
       <button id="loc-ok" class="primary">Guardar</button>
     </div>
@@ -160,7 +160,7 @@
   <template id="recap-tpl">
     <div class="recap">
       <div class="recap-bars"></div>
-      <button class="recap-close" aria-label="Cerrar">✕</button>
+      <button class="recap-close" aria-label="Cerrar"><svg class="i"><use href="assets/ph.svg#x"/></svg></button>
       <div class="recap-slide"></div>
       <div class="recap-tap"></div>
     </div>
@@ -168,13 +168,13 @@
 
   <template id="hand-tpl">
     <div class="hand">
-      <p class="hand-hint">✍️ Dibuja el borde del bichito con un dedo · con dos dedos haces zoom y lo mueves</p>
+      <p class="hand-hint"><svg class="i"><use href="assets/ph.svg#pencil-simple"/></svg> Dibuja el borde del bichito con un dedo · con dos dedos haces zoom y lo mueves</p>
       <canvas class="hand-canvas"></canvas>
       <canvas class="loupe" hidden></canvas>
       <div class="hand-bar">
-        <button class="undo">↶ Deshacer</button>
+        <button class="undo"><svg class="i"><use href="assets/ph.svg#arrow-counter-clockwise"/></svg> Deshacer</button>
         <button class="cancel">Cancelar</button>
-        <button class="done primary">✅ Listo</button>
+        <button class="done primary"><svg class="i"><use href="assets/ph.svg#check"/></svg> Listo</button>
       </div>
     </div>
   </template>
@@ -192,7 +192,7 @@
       <span class="foil"></span>
       <div class="sticker-wrap"><img class="sticker" alt=""><span class="ribbon">Recuerdo</span></div>
       <button class="fav" aria-label="Favorito"></button>
-      <button class="send" aria-label="Enviar a alguien" hidden>📤</button>
+      <button class="send" aria-label="Enviar a alguien" hidden><svg class="i"><use href="assets/ph.svg#paper-plane-tilt-fill"/></svg></button>
       <input class="name" maxlength="40" aria-label="Nombre" autocomplete="off">
       <label class="species-row">
         <span class="emoji" aria-hidden="true"></span>

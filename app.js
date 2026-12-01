@@ -74,6 +74,45 @@ async function getAllMeta() {
   return Object.fromEntries(keys.map((k, i) => [k, values[i]]));
 }
 
+// ---------- ?demo: sample pets for trying the design (localhost only, never on a real phone) ----------
+// Adds them once (fixed `demo-` ids); "Restablecer" removes them. Stickers are Kurko's and Kiffy's photos.
+async function addDemo() {
+  if (!['localhost', '127.0.0.1'].includes(location.hostname) || !new URLSearchParams(location.search).has('demo')) return;
+  const have = new Set((await getAll()).map(a => a.id));
+  const day = 864e5, now = Date.now();
+  const P = {
+    sitges: { place: 'Sitges, Garraf', location: { lat: 41.2372, lon: 1.8059 }, country: 'es' },
+    bcn: { place: 'Gràcia, Barcelona', location: { lat: 41.4036, lon: 2.1561 }, country: 'es' },
+    mad: { place: 'Retiro, Madrid', location: { lat: 40.4153, lon: -3.6845 }, country: 'es' },
+    gra: { place: 'Albaicín, Granada', location: { lat: 37.1810, lon: -3.5925 }, country: 'es' },
+    tokyo: { place: 'Shibuya, Tokio', location: { lat: 35.6595, lon: 139.7005 }, country: 'jp' },
+  };
+  const visits = (n, where) => Array.from({ length: n }, (_, i) => ({ at: now - (i + 1) * 3 * day, ...where, live: true }));
+  const DEMO = [
+    { name: 'Don Churro', species: 'perro', gender: 'm', ago: 40, ...P.sitges, fav: true, visits: visits(9, P.sitges) },
+    { name: 'Doña Galleta', species: 'gato', gender: 'f', ago: 32, ...P.bcn, visits: visits(4, P.bcn) },
+    { name: 'Mini Pompón', species: 'conejo', gender: 'x', ago: 28, ...P.mad, visits: visits(2, P.mad) },
+    { name: 'Lady Nube', species: 'gato', gender: 'f', ago: 21, ...P.bcn, shiny: true, fav: true },
+    { name: 'Sir Bigotes', species: 'zorro', gender: 'm', ago: 18, ...P.gra },
+    { name: 'Princesa Mora', species: 'búho', gender: 'f', ago: 15, ...P.gra },
+    { name: 'Capitán Trufa', species: 'oso', gender: 'm', ago: 12, ...P.mad },
+    { name: 'Señora Pipa', species: 'pato', gender: 'f', ago: 9, ...P.sitges, fav: true },
+    { name: 'Don Mochi', species: 'perro', gender: 'm', ago: 6, ...P.tokyo },
+    { name: 'Bolita', species: 'bichito misterioso', gender: 'x', ago: 4, ...P.sitges },
+    { name: 'Michi', species: 'gato', gender: 'm', ago: 2, ...P.bcn, from: 'David', receivedAt: now - day },
+    { name: 'Rayitas', species: 'cebra', gender: 'x', ago: 1, ...P.mad, shiny: true },
+  ];
+  const stickers = await Promise.all(['seed/kurko.png', 'seed/kiffy.png'].map(async f => (await fetch(f)).blob()));
+  const thumbs = await Promise.all(stickers.map(makeThumb));
+  for (const [i, { ago, ...d }] of DEMO.entries()) {
+    const id = `demo-${i + 1}`;
+    if (have.has(id)) continue;
+    const k = d.species === 'perro' || i % 2 === 0 ? 0 : 1; // dogs get Kurko's photo
+    await put(normalize({ id, ...d, sticker: stickers[k], thumb: thumbs[k], takenAt: now - ago * day, traits: randomTraits(), live: true }));
+  }
+  if (!await getMeta('backup')) await setMeta('backup', { at: now, count: 0 }); // no "¿Guardamos una copia?" right away
+}
+
 // ---------- gift mode ----------
 // Bichidex was David's birthday gift to Mari; friends use the same app without the personal parts (gift.mjs).
 // It is her phone when her data says so (Kurko or Kiffy in the database, also after a restore of her backup),
@@ -92,7 +131,7 @@ async function detectGift() {
 
 // Her past pets are part of the app: any that is missing (first open, cleared data) comes back.
 // A memory still showing an older seed photo (the emoji placeholder) gets the new one, unless the photo was
-// changed by hand ("📷 Foto" sets `customPhoto`).
+// changed by hand (":camera: Foto" sets `customPhoto`).
 async function ensureMemories() {
   if (!gift) return;
   const have = new Map((await getAll()).map(a => [a.id, a]));
@@ -355,7 +394,7 @@ function handCut(src) {
 async function pickAndCut(segmenter, img, text) {
   for (;;) {
     const spot = await askSpot(img, text);
-    status('Recortando con cuidado… ✂️', true);
+    status('Recortando con cuidado… :scissors:', true);
     const sticker = spot.lasso ? await cutout(segmenter, img, innerPoint(spot.lasso), spot.lasso) : await cutout(segmenter, img, spot.point);
     status('');
     if (sticker) return sticker;
@@ -392,7 +431,20 @@ let urls = [];
 const blobUrl = b => { const u = URL.createObjectURL(b); urls.push(u); return u; };
 const freeUrls = () => { urls.forEach(URL.revokeObjectURL); urls = []; };
 
-const status = (t, searching = false) => { $('#status').textContent = t; $('#status').hidden = !t; $('#searching').hidden = !searching; };
+// Phosphor icons (assets/ph.svg, duotone). In UI strings, `:name:` turns into that icon (`rich`), e.g. ':gift: De David'.
+const SVGNS = 'http://www.w3.org/2000/svg';
+function ph(name, cls = '') {
+  const s = document.createElementNS(SVGNS, 'svg');
+  s.setAttribute('class', `i ${cls}`.trim());
+  s.setAttribute('aria-hidden', 'true');
+  const u = document.createElementNS(SVGNS, 'use');
+  u.setAttribute('href', `assets/ph.svg#${name}`);
+  s.append(u);
+  return s;
+}
+const parts = text => String(text).split(/(:[a-z][a-z-]*:)/).filter(Boolean).map(p => (/^:[a-z][a-z-]*:$/.test(p) ? ph(p.slice(1, -1)) : p));
+const rich = (el, text) => { el.replaceChildren(...parts(text)); return el; };
+const status = (t, searching = false) => { rich($('#status'), t); $('#status').hidden = !t; $('#searching').hidden = !searching; };
 // David's icons (assets/icons/*.png, 64 px, flat colour). `off` greys one out (empty heart, empty star).
 const icon = (name, off = false) => Object.assign(document.createElement('img'), { className: `ico${off ? ' off' : ''}`, src: `assets/icons/${name}.png`, alt: '' });
 const fmtWhen = t => new Date(t).toLocaleString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -403,12 +455,12 @@ const fmtWhere = a => a.place ?? (a.location ? 'Buscando el nombre del lugar…'
 // With `input` (its starting text) it shows a text field and resolves to what was typed, or false.
 function ask({ title, text, yes, no = 'Cancelar', danger = false, pic = null, input = null }) {
   const d = $('#ask');
-  d.querySelector('h2').textContent = title;
-  d.querySelector('p').textContent = text;
+  rich(d.querySelector('h2'), title);
+  rich(d.querySelector('p'), text);
   d.querySelector('.ask-pic').hidden = !pic;
   if (pic) d.querySelector('.ask-pic').src = pic;
   const y = d.querySelector('.yes'), n = d.querySelector('.no');
-  y.textContent = yes; n.textContent = no;
+  rich(y, yes); rich(n, no);
   y.className = `yes ${danger ? 'danger' : 'primary'}`;
   const field = d.querySelector('.ask-input');
   field.hidden = input == null;
@@ -426,7 +478,7 @@ function ask({ title, text, yes, no = 'Cancelar', danger = false, pic = null, in
 
 let toastTimer;
 function toast(text) {
-  $('#toast').textContent = text;
+  rich($('#toast'), text);
   $('#toast').hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('#toast').hidden = true; }, 3500);
@@ -443,7 +495,7 @@ function showView(name) {
 
 function button(text, onclick, cls = '') {
   const b = document.createElement('button');
-  b.textContent = text; b.onclick = onclick; b.className = cls;
+  rich(b, text); b.onclick = onclick; b.className = cls;
   return b;
 }
 
@@ -478,7 +530,7 @@ function renderCard(a, actions, save = () => {}, close = null) {
   const paintRarity = () => {
     dress(card, a); // same look as its tile
     const no = Object.assign(document.createElement('span'), { className: 'no', textContent: a.no ? fmtNo(a.no) : '' });
-    q('.rarity').replaceChildren(...(a.no ? [no, ' · '] : []), RARITY_LABEL[rarityFor(a)] + (a.shiny ? ' · 🌈 Shiny' : '') + (a.from ? ` · 🎁 De ${a.from}` : ''));
+    q('.rarity').replaceChildren(...(a.no ? [no, ' · '] : []), ...parts(RARITY_LABEL[rarityFor(a)] + (a.shiny ? ' · :rainbow: Shiny' : '') + (a.from ? ` · :gift: De ${a.from}` : '')));
   };
   paintRarity();
   q('.sticker').src = blobUrl(a.sticker);
@@ -503,13 +555,13 @@ function renderCard(a, actions, save = () => {}, close = null) {
     q('.where').textContent = fmtWhere(a);
     save();
   };
-  // Back of the card: friendship and sightings on one line ("🥉 Bronce, 2 más para plata · 👀 3 veces").
+  // Back of the card: friendship and sightings on one line ("🥉 Bronce, 2 más para plata · :eye: 3 veces").
   const fr = friendshipOf(a), nx = nextFriendship(a);
   const bond = [];
   if (fr) bond.push(`${fr.medal} ${fr.label}` + (nx ? `, ${nx.left} más para ${nx.label.toLowerCase()}` : ', ¡la máxima!'));
-  else if (a.visits.length) bond.push(`🤝 ${nx.left} más para ser amigos`);
-  if (a.visits.length) bond.push(`👀 ${timesSeen(a)} veces`);
-  q('.bond').textContent = bond.join(' · ') + (a.visits.length ? ' ›' : '');
+  else if (a.visits.length) bond.push(`:handshake: ${nx.left} más para ser amigos`);
+  if (a.visits.length) bond.push(`:eye: ${timesSeen(a)} veces`);
+  rich(q('.bond'), bond.join(' · ') + (a.visits.length ? ' ›' : ''));
   q('.bond').hidden = !bond.length;
   q('.bond').classList.toggle('link', a.visits.length > 0);
   q('.bond').onclick = () => { if (a.visits.length) openDiary(a); };
@@ -571,9 +623,9 @@ function renderCard(a, actions, save = () => {}, close = null) {
   cardKeys = { flip: dir => flip(card, a, save, dir), close };
   if (!remembered('gestures-learned')) {
     const hint = Object.assign(document.createElement('p'), { className: 'swipe-hint' });
-    hint.append(button('↔️', () => cardKeys.flip(1), 'arrow'), ' Desliza la tarjeta para ' + (close ? 'girarla · ' : 'ver sus rasgos '));
-    if (close) hint.append(button('↕️', close, 'arrow'), ' para cerrarla ');
-    hint.append(button('✕', () => { remember('gestures-learned'); hint.remove(); }, 'dismiss'));
+    hint.append(button(':arrows-left-right:', () => cardKeys.flip(1), 'arrow'), ' Desliza la tarjeta para ' + (close ? 'girarla · ' : 'ver sus rasgos '));
+    if (close) hint.append(button(':arrows-down-up:', close, 'arrow'), ' para cerrarla ');
+    hint.append(button(':x:', () => { remember('gestures-learned'); hint.remove(); }, 'dismiss'));
     $('#card').append(hint);
   }
   renderTraits(card, a, save);
@@ -581,7 +633,7 @@ function renderCard(a, actions, save = () => {}, close = null) {
   return { where: q('.where'), sticker: q('.sticker'), send: q('.send') };
 }
 
-// The gesture hint under the card goes away for good when she taps its ✕, or once she has both flipped and
+// The gesture hint under the card goes away for good when she taps its :x:, or once she has both flipped and
 // closed a card with a swipe. Kept in localStorage (a reset brings it back, which is right).
 const remembered = k => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
 const remember = k => { try { localStorage.setItem(k, '1'); } catch {} };
@@ -597,7 +649,7 @@ addEventListener('keydown', e => {
   else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && cardKeys.close) { e.preventDefault(); cardKeys.close(); }
 });
 
-// ---------- sounds (v0.23): tiny synthesized blips with Web Audio, no files. "🔊 Sonidos" in Ajustes. ----------
+// ---------- sounds (v0.23): tiny synthesized blips with Web Audio, no files. ":speaker-high: Sonidos" in Ajustes. ----------
 let audio;
 const soundOn = () => { try { return localStorage.getItem('sound') !== 'off'; } catch { return true; } };
 // notes: [[frequency Hz, start s, length s, type?, volume?]]
@@ -802,7 +854,7 @@ async function pickLocation(start) {
   if (!pickMap) {
     pickMap = L.map('pickmap', { zoomControl: false });
     osmTiles(L).addTo(pickMap);
-    pickPin = L.marker([0, 0], { icon: L.divIcon({ className: 'loc-pin', html: '📍', iconSize: [40, 40], iconAnchor: [20, 38] }) });
+    pickPin = L.marker([0, 0], { icon: L.divIcon({ className: 'loc-pin', html: '<svg class="i"><use href="assets/ph.svg#map-pin"/></svg>', iconSize: [40, 40], iconAnchor: [20, 38] }) });
     pickMap.on('click', e => pickPin.setLatLng(e.latlng).addTo(pickMap));
   }
   pickMap.invalidateSize(); // the dialog just opened: Leaflet must measure it
@@ -812,7 +864,7 @@ async function pickLocation(start) {
   if (start) place(start.lat, start.lon, 15); else pickMap.setView([40.2, -3.7], 5);
   $('#loc-me').onclick = async () => {
     const p = await getLocation();
-    p ? place(p.lat, p.lon, 16) : toast('No he podido saber dónde estás 📡');
+    p ? place(p.lat, p.lon, 16) : toast('No he podido saber dónde estás :wifi-slash:');
   };
   $('#loc-search').onsubmit = async e => {
     e.preventDefault();
@@ -826,7 +878,7 @@ async function pickLocation(start) {
     const done = v => { dlg.onclose = null; dlg.close(); res(v); };
     $('#loc-ok').onclick = () => {
       const ll = pickMap.hasLayer(pickPin) && pickPin.getLatLng();
-      ll ? done({ lat: ll.lat, lon: ll.lng }) : toast('Toca el mapa para poner el sitio 👆');
+      ll ? done({ lat: ll.lat, lon: ll.lng }) : toast('Toca el mapa para poner el sitio :hand-tap:');
     };
     $('#loc-cancel').onclick = () => done(null);
     dlg.onclose = () => { if (!dlg.open) res(null); }; // Escape / back (a late close event of the previous use doesn't count)
@@ -909,8 +961,8 @@ async function renderList() {
     ...(favs ? [chip(`Favoritos ${favs}`, FAV, 'heart')] : []),
     ...counts.map(([s, n]) => chip(`${emojiFor(s)} ${s} ${n}`, s)));
   // The same choices as a dropdown, used when the chips don't fit the row (fitFilters)
-  $('#filter-select').replaceChildren(new Option(`✨ Todos (${all.length})`, ''),
-    ...(favs ? [new Option(`❤️ Favoritos (${favs})`, FAV)] : []),
+  $('#filter-select').replaceChildren(new Option(`Todos (${all.length})`, ''),
+    ...(favs ? [new Option(`Favoritos (${favs})`, FAV)] : []),
     ...counts.map(([s, n]) => new Option(`${emojiFor(s)} ${s} (${n})`, s)));
   $('#filter-select').value = filter ?? '';
   filtersOn = showFilters;
@@ -930,8 +982,8 @@ async function renderList() {
     el.querySelector(STICKER).src = blobUrl(a.thumb ?? a.sticker);
     Object.assign(el.querySelector(STICKER), { loading: 'lazy', decoding: 'async' });
     el.querySelector('.name').textContent = a.name;
-    el.querySelector('.no').textContent = (a.no ? fmtNo(a.no) : '') + (friendshipOf(a) ? ` ${friendshipOf(a).medal}` : '');
-    el.querySelector('.meta').textContent = `${emojiFor(a.species)} ${a.species}` + (a.shiny ? ' 🌈' : '') + (a.from ? ' 🎁' : '') + (a.visits.length ? ` · 👀${timesSeen(a)}` : '');
+    rich(el.querySelector('.no'), (a.no ? fmtNo(a.no) : '') + (friendshipOf(a) ? ` ${friendshipOf(a).medal}` : ''));
+    rich(el.querySelector('.meta'), `${emojiFor(a.species)} ${a.species}` + (a.shiny ? ' :rainbow:' : '') + (a.from ? ' :gift:' : '') + (a.visits.length ? ` · :eye:${timesSeen(a)}` : ''));
     dress(el, a);
     el.querySelector('.heart').hidden = !a.fav;
     el.classList.toggle('memory', a.memory);
@@ -980,11 +1032,11 @@ function renderAlbum(all) {
   $('#album-progress').textContent = `${got} / ${slots.length} especies`;
   $('#album-bar').style.setProperty('--p', `${(got / slots.length) * 100}%`);
   const unlocked = new Set(unlockedIds(all));
-  $('#badges-title').textContent = `🏅 Logros ${unlocked.size} / ${ACHIEVEMENTS.length}`;
+  rich($('#badges-title'), `:medal: Logros ${unlocked.size} / ${ACHIEVEMENTS.length}`);
   $('#badges').replaceChildren(...ACHIEVEMENTS.map(x => {
     const el = $('#badge-tpl').content.firstElementChild.cloneNode(true);
     el.classList.toggle('got', unlocked.has(x.id));
-    el.querySelector('.emoji').textContent = x.emoji;
+    el.querySelector('.emoji').replaceChildren(ph(x.icon));
     el.querySelector('.title').textContent = achievementTitle(x, gift);
     el.querySelector('.desc').textContent = x.desc;
     return el;
@@ -1082,22 +1134,22 @@ const closeDetail = () => history.back();
 
 function detailCard(a) {
   const r = renderCard(a, [
-    ...(a.memory ? [] : [button('👀 ¡Otra vez!', () => seenAgain(a))]),
-    button('📷 Foto', () => { rephotoTarget = a; $('#refile').click(); }),
+    ...(a.memory ? [] : [button(':eye: ¡Otra vez!', () => seenAgain(a))]),
+    button(':camera: Foto', () => { rephotoTarget = a; $('#refile').click(); }),
     // Memories (her past pets) cannot be released.
-    ...(a.memory ? [] : [button('🕊️ Liberar', async () => {
+    ...(a.memory ? [] : [button(':bird: Liberar', async () => {
       const card = $('#view .card');
       if (!await ask({ title: `¿Liberar a ${a.name}?`, text: 'Volverá a su vida libre y saldrá de tu colección. No se puede deshacer.',
-        yes: '🕊️ Liberar', no: 'Quedármelo', danger: true, pic: card.querySelector('.sticker').src })) return;
+        yes: ':bird: Liberar', no: 'Quedármelo', danger: true, pic: card.querySelector('.sticker').src })) return;
       // It flies away before the view closes.
       await card.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-70vh) rotate(-10deg) scale(.6)', opacity: 0 }],
         { duration: 650, easing: 'cubic-bezier(.5, -.4, .7, .4)', fill: 'forwards' }).finished;
-      toast(`🕊️ ${a.name} vuela libre`);
+      toast(`:bird: ${a.name} vuela libre`);
       await remove(a.id);
       closeDetail();
     }, 'danger')]),
   ], async () => { await put(a); checkAchievements(); }, closeDetail);
-  // "📤 Enviar" a copy to someone (top-left of the photo). Her Recuerdos stay hers.
+  // ":paper-plane-tilt: Enviar" a copy to someone (top-left of the photo). Her Recuerdos stay hers.
   if (!a.memory) Object.assign(r.send, { hidden: false, onclick: () => shareCard(a) });
   return r;
 }
@@ -1106,11 +1158,11 @@ function detailCard(a) {
 let diaryMap, diaryPins;
 async function openDiary(a) {
   const entries = [{ at: a.takenAt, place: a.place, location: a.location, first: true }, ...a.visits].sort((x, y) => y.at - x.at);
-  $('#diary h2').textContent = `📖 Diario de ${a.name}`;
+  rich($('#diary h2'), `:book-open: Diario de ${a.name}`);
   $('#diary-list').replaceChildren(...entries.map(e => {
     const li = document.createElement('li');
-    li.append(Object.assign(document.createElement('strong'), { textContent: fmtWhen(e.at) + (e.first ? ' · ⭐ atrapado' : '') }),
-      Object.assign(document.createElement('span'), { textContent: e.place ? `📍 ${e.place}` : '📍 Lugar desconocido' }));
+    li.append(rich(document.createElement('strong'), fmtWhen(e.at) + (e.first ? ' · :star: atrapado' : '')),
+      rich(document.createElement('span'), e.place ? `:map-pin: ${e.place}` : ':map-pin: Lugar desconocido'));
     return li;
   }));
   const spots = entries.filter(e => e.location);
@@ -1144,14 +1196,14 @@ function friendToast(a, before) {
 // Re-encounter without a photo: the visit is now and here.
 async function seenAgain(a) {
   const wait = minutesToSeeAgain(a, Date.now());
-  if (wait) return toast(`Ya lo viste hace un rato 😉 Vuelve a probar en ${wait} min`);
-  toast('📍 Apuntando dónde lo has visto…');
+  if (wait) return toast(`Ya lo viste hace un rato :smiley-wink: Vuelve a probar en ${wait} min`);
+  toast(':map-pin: Apuntando dónde lo has visto…');
   const visit = { at: Date.now(), location: await getLocation(), place: null, live: true };
   await resolvePlace(visit); // if it fails, renderList retries it
   const before = friendshipOf(a);
   a.visits.push(visit);
   await put(a);
-  friendToast(a, before) || toast(`👀 ¡${a.name}, visto ${timesSeen(a)} veces!`);
+  friendToast(a, before) || toast(`:eye: ¡${a.name}, visto ${timesSeen(a)} veces!`);
   // Redraw on the same side: the button is on the back, so the card must not jump to the front.
   const wasBack = $('#view .card')?.classList.contains('show-back');
   detailCard(a);
@@ -1162,7 +1214,7 @@ async function seenAgain(a) {
 // "Ya lo tenía": the new photo is an animal already in the collection. Its time and place become a visit.
 async function pickExisting(caught, placed, back) {
   const others = (await getAll()).filter(a => !a.memory).sort((x, y) => (y.species === caught.species) - (x.species === caught.species) || byNewest(x, y));
-  status('¿Cuál es? Toca a tu bichito 👇');
+  status('¿Cuál es? Toca a tu bichito :hand-pointing:');
   const grid = Object.assign(document.createElement('div'), { className: 'pick' });
   grid.append(...others.map(a => {
     const el = $('#tile-tpl').content.firstElementChild.cloneNode(true);
@@ -1177,7 +1229,7 @@ async function pickExisting(caught, placed, back) {
       const before = friendshipOf(a);
       a.visits.push({ at: caught.takenAt, location: caught.location, place: caught.place, country: caught.country, live: caught.live, placeManual: caught.placeManual });
       await put(a);
-      friendToast(a, before) || toast(`👀 ¡${a.name}, visto ${timesSeen(a)} veces!`);
+      friendToast(a, before) || toast(`:eye: ¡${a.name}, visto ${timesSeen(a)} veces!`);
       backToList(a.id);
       checkAchievements();
     };
@@ -1220,13 +1272,13 @@ async function stickerFrom(file) {
   const hit = pickAnimal(detector.detect(img).detections);
   let sticker = null;
   if (hit) {
-    status('Recortando con cuidado… ✂️', true);
+    status('Recortando con cuidado… :scissors:', true);
     sticker = await cutout(segmenter, img, boxCenter(hit.box, img));
   }
   sticker ??= await pickAndCut(segmenter, img, hit ? 'Ups, no he podido recortarlo. Toca al animal, o rodéalo con el dedo.'
     : 'No lo encuentro (｡•́︿•̀｡) Toca al animal, o rodéalo con el dedo.');
   status('');
-  const recut = () => pickAndCut(segmenter, img, 'Toca al animal, o rodéalo con el dedo: solo se quedará lo de dentro ✏️');
+  const recut = () => pickAndCut(segmenter, img, 'Toca al animal, o rodéalo con el dedo: solo se quedará lo de dentro :pencil-simple:');
   const byHand = async () => handCut(await toCanvas(file, 2048)); // last resort: her outline is the cut, at 2× detail
   return { sticker, species: hit ? COCO_ES[hit.name] : UNKNOWN, recut, byHand };
 }
@@ -1255,13 +1307,13 @@ async function onPhoto(file, fromGallery = false) {
     const showPreview = () => {
       const f = renderCard(a, [
         button('Descartar', () => backToList()),
-        button('🔁 Ya lo tenía', () => pickExisting(a, placed, showPreview)),
-        button('✂️ Recortar otra vez', async () => {
+        button(':arrows-clockwise: Ya lo tenía', () => pickExisting(a, placed, showPreview)),
+        button(':scissors: Recortar otra vez', async () => {
           $('#card').replaceChildren();
           a.sticker = await cut.recut();
           showPreview();
         }),
-        button('✍️ A mano', async () => {
+        button(':pencil-simple: A mano', async () => {
           $('#card').replaceChildren();
           a.sticker = (await cut.byHand()) ?? a.sticker; // null = cancelled
           showPreview();
@@ -1275,12 +1327,12 @@ async function onPhoto(file, fromGallery = false) {
           checkAchievements();
         }, 'primary'),
       ]);
-      placed.then(ok => { f.where.textContent = ok || !a.location ? fmtWhere(a) : 'Sin conexión: le pondré nombre más tarde 📡'; });
+      placed.then(ok => { rich(f.where, ok || !a.location ? fmtWhere(a) : 'Sin conexión: le pondré nombre más tarde :wifi-slash:'); });
     };
     showPreview();
     await reveal($('#view .card'), a);
     if (a.shiny) {
-      toast('✨🌈 ¡Increíble, es un bichito SHINY! 🌈✨');
+      toast(':rainbow: ¡Increíble, es un bichito SHINY! :sparkle:');
       confetti($('#burst'), 80);
       setTimeout(() => $('#burst').replaceChildren(), 4500);
     }
@@ -1351,14 +1403,14 @@ $('#restore').onchange = async e => {
     for (const [k, v] of Object.entries(data.meta ?? {})) await setMeta(k, v);
     await ensureThumbs();
     await renderList();
-    toast(`¡Listo! ${data.animals.length} bichitos recuperados 🐾`);
+    toast(`¡Listo! ${data.animals.length} bichitos recuperados :paw-print:`);
     checkAchievements();
   } catch (err) { toast(err.message); }
 };
 
 // ---------- sharing a card (v1.2) ----------
-// "📤 Enviar" on a card sends a small file through the share sheet; the other person opens it in
-// Ajustes → "🎁 Abrir una carta" and gets a copy (tagged "🎁 De …", in the album, never in achievements).
+// ":paper-plane-tilt: Enviar" on a card sends a small file through the share sheet; the other person opens it in
+// Ajustes → ":gift: Abrir una carta" and gets a copy (tagged ":gift: De …", in the album, never in achievements).
 const NAME_KEY = 'bichidex-name'; // the sender's name, asked once
 async function shareCard(a) {
   // The sticker is read first, so the share starts right after the tap (or the name's "Seguir"):
@@ -1367,7 +1419,7 @@ async function shareCard(a) {
   let from = '';
   try { from = localStorage.getItem(NAME_KEY) ?? ''; } catch {}
   if (!from) {
-    from = await ask({ title: '¿Cómo te llamas?', text: 'Saldrá en la carta que envías: 🎁 De …', yes: 'Seguir', input: gift ? 'Mari' : '' });
+    from = await ask({ title: '¿Cómo te llamas?', text: 'Saldrá en la carta que envías: :gift: De …', yes: 'Seguir', input: gift ? 'Mari' : '' });
     if (!from) return;
     from = from.slice(0, 30);
     try { localStorage.setItem(NAME_KEY, from); } catch {}
@@ -1393,7 +1445,7 @@ function saveCard(file, why) {
   const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: file.name });
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-  toast(`${why}Carta guardada en Descargas: envíala por WhatsApp 🎁`);
+  toast(`${why}Carta guardada en Descargas: envíala por WhatsApp :gift:`);
 }
 
 $('#receive').onchange = async e => {
@@ -1411,7 +1463,7 @@ $('#receive').onchange = async e => {
     await numberRecords();
     await renderList();
     sfx(rec.shiny ? 'shiny' : 'reveal');
-    toast(`🎁 ¡${rec.name} llega de parte de ${rec.from}!`);
+    toast(`:gift: ¡${rec.name} llega de parte de ${rec.from}!`);
     checkAchievements();
     const tile = $(`#grid .tile[data-id="${rec.id}"]`);
     if (tile && !$('#grid').hidden) openDetail((await getAll()).find(x => x.id === rec.id), tile);
@@ -1434,7 +1486,7 @@ function confetti(box = $('#confetti'), n = 90) {
 function showBirthday() {
   if (!gift) {
     $('#bday h2').textContent = '¡Hola! Esto es Bichidex';
-    $('#bday .bday-love').textContent = 'Haz una foto a un animal y guárdalo como una carta en tu colección 🐾';
+    rich($('#bday .bday-love'), 'Haz una foto a un animal y guárdalo como una carta en tu colección :paw-print:');
     Object.assign($('#bday .bday-cake'), { src: 'icon-192.png?v=9' }).style.borderRadius = '22%';
   }
   $('#bday').hidden = false;
@@ -1452,7 +1504,7 @@ $('.sparkle').onclick = showBirthday; // replay: tap the ✿ next to the title (
 
 // ---------- settings ----------
 $('#open-settings').onclick = () => { $('#settings-version').textContent = `Bichidex v${self.VERSION}`; $('#settings').showModal(); };
-const paintSound = () => { $('#sound').textContent = soundOn() ? '🔊 Sonidos: sí' : '🔇 Sonidos: no'; };
+const paintSound = () => { rich($('#sound'), soundOn() ? ':speaker-high: Sonidos: sí' : ':speaker-slash: Sonidos: no'); };
 paintSound();
 $('#sound').onclick = () => {
   try { localStorage.setItem('sound', soundOn() ? 'off' : 'on'); } catch {}
@@ -1465,7 +1517,7 @@ $('#sound').onclick = () => {
 $('#reset').onclick = async () => {
   $('#settings').close();
   if (!await ask({ title: '¿Restablecer Bichidex?', text: `Se borrarán todos tus bichitos${gift ? ', notas' : ''} y logros.${gift ? ' Kurko y Kiffy volverán.' : ''}`, yes: 'Seguir', danger: true })) return;
-  if (!await ask({ title: '¿Seguro del todo?', text: 'No se puede deshacer. Si quieres conservarlos, cancela y guarda antes una copia.', yes: '🗑️ Borrar todo', danger: true })) return;
+  if (!await ask({ title: '¿Seguro del todo?', text: 'No se puede deshacer. Si quieres conservarlos, cancela y guarda antes una copia.', yes: ':trash: Borrar todo', danger: true })) return;
   (await db).close();
   await new Promise(res => { const r = indexedDB.deleteDatabase('pet-catcher'); r.onsuccess = r.onerror = r.onblocked = res; });
   // Only Bichidex's own keys: dbeltra.github.io is one origin shared with David's other apps (their data lives here too).
@@ -1482,7 +1534,7 @@ async function checkAchievements() {
   if (!before) return;
   const fresh = ACHIEVEMENTS.filter(x => now.includes(x.id) && !before.includes(x.id));
   if (fresh.length) {
-    toast(`🏅 ¡Logro desbloqueado! ${fresh.map(x => `${x.emoji} ${achievementTitle(x, gift)}`).join(' · ')}`);
+    toast(`:medal: ¡Logro desbloqueado! ${fresh.map(x => `:${x.icon}: ${achievementTitle(x, gift)}`).join(' · ')}`);
     sfx('levelup');
     confetti($('#burst'), 60);
     setTimeout(() => $('#burst').replaceChildren(), 4500);
@@ -1523,8 +1575,8 @@ async function checkBackup() {
   if (!needsBackupReminder({ count: catchCount(all), backup: await getMeta('backup'), snoozeUntil: (await getMeta('backup-snooze')) ?? 0,
     firstAt: Math.min(...mine.map(a => a.takenAt ?? now)), now })) return;
   noteBusy = true;
-  const yes = await ask({ title: '¿Guardamos una copia? 💾', text: 'Tus bichitos solo viven en este móvil. Una copia los protege si lo pierdes o lo cambias.',
-    yes: '💾 Guardar copia', no: 'Ahora no' });
+  const yes = await ask({ title: '¿Guardamos una copia? :floppy-disk:', text: 'Tus bichitos solo viven en este móvil. Una copia los protege si lo pierdes o lo cambias.',
+    yes: ':floppy-disk: Guardar copia', no: 'Ahora no' });
   noteBusy = false;
   if (yes) $('#backup').click();
   else await setMeta('backup-snooze', now + 7 * 864e5);
@@ -1546,10 +1598,10 @@ $('#open-letters').onclick = async () => {
 
 // ---------- "Tu año en Bichidex": the yearly recap as story slides (v0.24) ----------
 const PERSONALITY = {
-  night: { emoji: '🌙', label: ['Atrapadora nocturna', 'Ave nocturna'], text: n => `${n} capturas con la luna fuera` },
-  early: { emoji: '🌅', label: ['Madrugadora', 'Ave madrugadora'], text: n => `${n} capturas antes de las 8` },
-  weekend: { emoji: '🧺', label: ['Atrapadora de finde', 'Fan del finde'], text: n => `${n} capturas en fin de semana` },
-  day: { emoji: '☀️', label: ['Atrapadora de día', 'Fan del sol'], text: n => `${n} capturas a plena luz` },
+  night: { icon: 'moon', label: ['Atrapadora nocturna', 'Ave nocturna'], text: n => `${n} capturas con la luna fuera` },
+  early: { icon: 'sun-horizon', label: ['Madrugadora', 'Ave madrugadora'], text: n => `${n} capturas antes de las 8` },
+  weekend: { icon: 'basket', label: ['Atrapadora de finde', 'Fan del finde'], text: n => `${n} capturas en fin de semana` },
+  day: { icon: 'sun', label: ['Atrapadora de día', 'Fan del sol'], text: n => `${n} capturas a plena luz` },
 };
 const fmtDay = t => new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
 const fmtPeriod = ({ start, end }) => `${new Date(start).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })} – ${new Date(end - 1).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}`;
@@ -1565,7 +1617,7 @@ async function checkRecap() {
   const stats = p && recapStats(await getAll(), p.start, p.end, (await getMeta('notes-opened')) ?? []);
   if (!stats) return checkBackup();
   noteBusy = true;
-  const yes = await ask({ title: '🎁 Tu año en Bichidex está listo', text: 'Un pequeño resumen de tus capturas del último año.', yes: 'Verlo ✨', no: 'Luego' });
+  const yes = await ask({ title: ':gift: Tu año en Bichidex está listo', text: 'Un pequeño resumen de tus capturas del último año.', yes: 'Verlo :sparkle:', no: 'Luego' });
   noteBusy = false;
   if (yes) openRecap(y); else recapSkip = true;
 }
@@ -1582,10 +1634,10 @@ async function openRecap(year) {
   const all = await getAll();
   const p = year === 'now' ? { start: period(recapYearAt(Date.now(), period) + 1).start, end: Date.now() + 1 } : period(year);
   const st = recapStats(all, p.start, p.end, (await getMeta('notes-opened')) ?? []);
-  if (!st) return toast('Todavía no hay bastantes capturas para un resumen (mínimo 5) 🐾');
+  if (!st) return toast('Todavía no hay bastantes capturas para un resumen (mínimo 5) :paw-print:');
   if (year !== 'now') await setMeta('recaps-seen', [...new Set([...((await getMeta('recaps-seen')) ?? []), year])]);
   const url = a => blobUrl(a.thumb ?? a.sticker);
-  const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls ? { className: cls } : {}, text != null ? { textContent: text } : {});
+  const el = (tag, cls, text) => { const e = Object.assign(document.createElement(tag), cls ? { className: cls } : {}); if (text != null) rich(e, text); return e; };
   const img = (a, cls = 'r-sticker') => Object.assign(el('img', cls), { src: url(a), alt: '' });
   const count = n => { const c = el('div', 'r-big count', '0'); c.dataset.to = n; return c; };
   const caughtList = all.filter(a => !a.memory && !a.from && a.takenAt >= p.start && a.takenAt < p.end);
@@ -1596,26 +1648,26 @@ async function openRecap(year) {
     ['sunrise', el('p', 'r-kicker', fmtPeriod(p)), el('div', 'r-cardback', 'Bichidex ✿'), el('h2', 'r-title', gift ? 'Mari, este es tu año en Bichidex' : 'Este es tu año en Bichidex'), el('p', 'r-text', 'Toca para seguir →')],
     ['butter', el('p', 'r-kicker', 'Este año has atrapado'), count(st.total), el('p', 'r-text', st.total === 1 ? 'bichito' : 'bichitos'), el('div', 'r-rain')],
     ['mint', el('p', 'r-kicker', 'De'), count(st.speciesCount), el('p', 'r-text', 'especies distintas'),
-      ...(st.newSpecies ? [el('p', 'r-pill', `+${st.newSpecies} nuevas en tu álbum 📖`)] : []),
+      ...(st.newSpecies ? [el('p', 'r-pill', `+${st.newSpecies} nuevas en tu álbum :book-open:`)] : []),
       el('p', 'r-emojis', [...new Set(caughtList.map(a => emojiFor(a.species)))].join(' '))],
     ...(st.topSpecies.length ? [['sky', el('p', 'r-kicker', 'Tu bichito del año'),
       el('h2', 'r-title', `${emojiFor(st.topSpecies[0][0])} el ${st.topSpecies[0][0]}`),
       Object.assign(el('div', 'r-podium'), {})]] : []),
     ...(st.bestFriend ? [['peach', el('p', 'r-kicker', 'Tu mejor amigo'), img(st.bestFriend.a, 'r-sticker big'), el('h2', 'r-title', st.bestFriend.a.name),
-      el('p', 'r-text', `Le viste ${st.bestFriend.times} veces ${friendshipOf(st.bestFriend.a)?.medal ?? '🤝'}`)]] : []),
+      el('p', 'r-text', `Le viste ${st.bestFriend.times} veces ${friendshipOf(st.bestFriend.a)?.medal ?? ':handshake:'}`)]] : []),
     ['lilac', el('p', 'r-kicker', 'Tu carta más rara'), Object.assign(el('div', 'r-mini'), {}),
-      el('p', 'r-text', `${RARITY_LABEL[rarityFor(st.rarest)]}${st.rarest.shiny ? ' · 🌈 Shiny' : ''}`)],
+      el('p', 'r-text', `${RARITY_LABEL[rarityFor(st.rarest)]}${st.rarest.shiny ? ' · :rainbow: Shiny' : ''}`)],
     ...(st.places ? [['pistachio', el('p', 'r-kicker', 'Has atrapado en'), count(st.places), el('p', 'r-text', st.places === 1 ? 'lugar' : 'lugares'),
       Object.assign(el('ol', 'r-places'), {})]] : []),
-    ['night', el('p', 'r-kicker', 'Tu forma de atrapar'), el('div', 'r-emoji', PERSONALITY[st.personality.key].emoji),
+    ['night', el('p', 'r-kicker', 'Tu forma de atrapar'), el('div', 'r-emoji', `:${PERSONALITY[st.personality.key].icon}:`),
       el('h2', 'r-title', PERSONALITY[st.personality.key].label[gift ? 0 : 1]), el('p', 'r-text', PERSONALITY[st.personality.key].text(st.personality.n))],
     ...(st.bestDay ? [['butter', el('p', 'r-kicker', 'Tu día más bichero'), el('h2', 'r-title', fmtDay(st.bestDay.at)),
       el('p', 'r-text', `${st.bestDay.n} capturas en un día`), Object.assign(el('div', 'r-row'), {})]] : []),
-    ['mint', el('p', 'r-kicker', 'Por el camino'), el('p', 'r-stat', `🏅 ${unlocked} logros`), ...(st.letters ? [el('p', 'r-stat', `💌 ${st.letters} ${st.letters === 1 ? 'carta' : 'cartas'}`)] : []),
-      ...(st.shinies ? [el('p', 'r-stat', `🌈 ${st.shinies} ${st.shinies === 1 ? 'shiny' : 'shinies'}`)] : [])],
-    ...(gift ? [['sunset', el('div', 'r-emoji', '💛'), el('p', 'r-message', DAVID_MESSAGE), el('p', 'r-text', '— David')]] : []),
+    ['mint', el('p', 'r-kicker', 'Por el camino'), el('p', 'r-stat', `:medal: ${unlocked} logros`), ...(st.letters ? [el('p', 'r-stat', `:envelope-simple: ${st.letters} ${st.letters === 1 ? 'carta' : 'cartas'}`)] : []),
+      ...(st.shinies ? [el('p', 'r-stat', `:rainbow: ${st.shinies} ${st.shinies === 1 ? 'shiny' : 'shinies'}`)] : [])],
+    ...(gift ? [['sunset', el('div', 'r-emoji', ':heart:'), el('p', 'r-message', DAVID_MESSAGE), el('p', 'r-text', '— David')]] : []),
     ['butter', el('p', 'r-kicker', `Mi año en Bichidex`), Object.assign(el('div', 'r-summary'), {}),
-      Object.assign(el('button', 'r-share', '💾 Guardar imagen'), {}), Object.assign(el('button', 'r-done', 'Cerrar'), {})],
+      Object.assign(el('button', 'r-share', ':floppy-disk: Guardar imagen'), {}), Object.assign(el('button', 'r-done', 'Cerrar'), {})],
   ];
   // fill the pieces that need more than one line
   const fill = (s, sel, fn) => { const x = s.find(c => c instanceof Element && c.matches?.(sel)); if (x) fn(x); };
@@ -1623,12 +1675,12 @@ async function openRecap(year) {
     fill(s, '.r-rain', x => x.append(...caughtList.slice(0, 14).map((a, i) => { const m = img(a, 'r-drop'); m.style.setProperty('--x', `${(i * 37) % 90}%`); m.style.setProperty('--d', `${(i % 5) * .35}s`); return m; })));
     fill(s, '.r-podium', x => x.append(...st.topSpecies.map(([sp, n], i) => { const c = el('div', `r-step s${i + 1}`); c.append(el('span', 'e', emojiFor(sp)), el('span', 'n', `${n}`), el('span', 's', sp)); return c; })));
     fill(s, '.r-mini', x => { x.dataset.rarity = rarityFor(st.rarest); x.classList.toggle('shiny', st.rarest.shiny); x.append(el('span', 'foil'), img(st.rarest, 'r-sticker'), el('b', '', st.rarest.name)); });
-    fill(s, '.r-places', x => x.append(...st.topPlaces.map(([pl, n]) => el('li', '', `📍 ${pl} · ${n}`))));
+    fill(s, '.r-places', x => x.append(...st.topPlaces.map(([pl, n]) => el('li', '', `:map-pin: ${pl} · ${n}`))));
     fill(s, '.r-row', x => x.append(...st.bestDay.list.slice(0, 5).map(a => img(a, 'r-sticker small'))));
     fill(s, '.r-summary', x => {
       x.append(...st.favourites.map(a => img(a, 'r-sticker small')),
-        el('p', 'r-stat', `🐾 ${st.total} bichitos · 📖 ${st.speciesCount} especies`),
-        ...(st.bestFriend ? [el('p', 'r-stat', `🤝 Mejor amigo: ${st.bestFriend.a.name}`)] : []),
+        el('p', 'r-stat', `:paw-print: ${st.total} bichitos · :book-open: ${st.speciesCount} especies`),
+        ...(st.bestFriend ? [el('p', 'r-stat', `:handshake: Mejor amigo: ${st.bestFriend.a.name}`)] : []),
         el('p', 'r-stat', `${PERSONALITY[st.personality.key].emoji} ${PERSONALITY[st.personality.key].label}`));
     });
   }
@@ -1719,9 +1771,9 @@ async function shareRecap(st, p, year) {
 $('#open-years').onclick = async () => {
   const years = await recapYears();
   $('#settings').close();
-  if (!years.length) { const at = period(Math.max(recapFirst(), recapYearAt(Date.now(), period) + 1)).end; return toast(`Tu primer resumen llegará el ${fmtDay(at)} de ${new Date(at).getFullYear()} 🎁`); }
+  if (!years.length) { const at = period(Math.max(recapFirst(), recapYearAt(Date.now(), period) + 1)).end; return toast(`Tu primer resumen llegará el ${fmtDay(at)} de ${new Date(at).getFullYear()} :gift:`); }
   if (years.length === 1) return openRecap(years[0]);
-  const pick = await ask({ title: '📅 Mis años', text: `Tienes ${years.length} resúmenes. ¿Ver el último (${years[0]})?`, yes: `Ver ${years[0]}`, no: `Ver ${years[1]}` });
+  const pick = await ask({ title: ':calendar-blank: Mis años', text: `Tienes ${years.length} resúmenes. ¿Ver el último (${years[0]})?`, yes: `Ver ${years[0]}`, no: `Ver ${years[1]}` });
   openRecap(pick ? years[0] : years[1]);
 };
 
@@ -1776,7 +1828,7 @@ detectGift().then(() => {
   // Her greeting waits for the installed app; a friend's welcome shows on the first open anywhere.
   if (((installed || !gift) && !seen) || new URLSearchParams(location.search).has('cumple')) showBirthday();
   return ensureMemories();
-}).then(numberRecords).catch(console.error).finally(() => {
+}).then(addDemo).then(numberRecords).catch(console.error).finally(() => {
   renderList(); checkAchievements(); ensureThumbs().catch(console.error);
   if (new URLSearchParams(location.search).has('recap')) setTimeout(() => openRecap('now'), 600); // testing: the year so far
 });

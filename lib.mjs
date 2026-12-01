@@ -162,23 +162,23 @@ const places = all => new Set(allSightings(all).filter(s => s.placeLive && s.pla
 const speciesCount = all => new Set(catches(all).map(a => a.species).filter(s => s !== UNKNOWN)).size;
 const ofSpecies = (all, s) => catches(all).filter(a => a.species === s).length;
 export const ACHIEVEMENTS = [
-  { id: 'first', emoji: '🐾', title: 'Primera captura', desc: 'Atrapa tu primer bichito', test: all => catches(all).length >= 1 },
-  { id: 'ten', emoji: '🏅', title: 'Coleccionista', desc: '10 capturas', test: all => catches(all).length >= 10 },
-  { id: 'fifty', emoji: '🏆', title: 'Gran coleccionista', desc: '50 capturas', test: all => catches(all).length >= 50 },
-  { id: 'variety', emoji: '🌈', title: 'Variedad', desc: '5 especies distintas', test: all => speciesCount(all) >= 5 },
-  { id: 'half', emoji: '📖', title: 'Medio álbum', desc: '15 especies distintas', test: all => speciesCount(all) >= 15 },
-  { id: 'cats', emoji: '🐱', title: 'Amiga de los gatos', neutral: 'Fan de los gatos', desc: '5 gatos', test: all => ofSpecies(all, 'gato') >= 5 },
-  { id: 'dogs', emoji: '🐶', title: 'Amiga de los perros', neutral: 'Fan de los perros', desc: '5 perros', test: all => ofSpecies(all, 'perro') >= 5 },
-  { id: 'epic', emoji: '✨', title: 'Épica', neutral: 'Captura épica', desc: 'Atrapa un bichito épico', test: all => catches(all).some(a => rarityOf(a.species) === 'épico') },
-  { id: 'legend', emoji: '🌟', title: 'Leyenda', desc: 'Atrapa un bichito legendario', test: all => catches(all).some(a => rarityOf(a.species) === 'legendario') },
-  { id: 'mystery', emoji: '❓', title: 'Misterio', desc: 'Un bichito que nadie conoce', test: all => catches(all).some(a => a.species === UNKNOWN) },
-  { id: 'night', emoji: '🌙', title: 'Atrapadora nocturna', neutral: 'Ave nocturna', desc: 'Una captura entre las 22 y las 6', test: all => sightings(all).some(t => hour(t) >= 22 || hour(t) < 6) },
-  { id: 'early', emoji: '🌅', title: 'Madrugadora', neutral: 'Ave madrugadora', desc: 'Una captura entre las 6 y las 8', test: all => sightings(all).some(t => hour(t) >= 6 && hour(t) < 8) },
-  { id: 'travel', emoji: '🧭', title: 'Viajera', neutral: 'Espíritu viajero', desc: 'Capturas en 3 lugares', test: all => places(all).size >= 3 },
-  { id: 'world', emoji: '✈️', title: 'Trotamundos', desc: 'Capturas en 10 lugares', test: all => places(all).size >= 10 },
-  { id: 'loyal', emoji: '🔁', title: 'Amiga fiel', neutral: 'Amistad fiel', desc: 'Ve al mismo bichito 3 veces', test: all => catches(all).some(a => timesSeen(a) >= 3) },
-  { id: 'shiny', emoji: '🌈', title: '¡Un shiny!', desc: 'Atrapa un bichito shiny', test: all => catches(all).some(a => a.shiny) },
-  { id: 'heart', emoji: '💖', title: 'Corazón blando', desc: '5 favoritos', test: all => all.filter(a => a.fav && !a.from).length >= 5 },
+  { id: 'first', icon: 'paw-print', title: 'Primera captura', desc: 'Atrapa tu primer bichito', test: all => catches(all).length >= 1 },
+  { id: 'ten', icon: 'medal', title: 'Coleccionista', desc: '10 capturas', test: all => catches(all).length >= 10 },
+  { id: 'fifty', icon: 'trophy', title: 'Gran coleccionista', desc: '50 capturas', test: all => catches(all).length >= 50 },
+  { id: 'variety', icon: 'rainbow', title: 'Variedad', desc: '5 especies distintas', test: all => speciesCount(all) >= 5 },
+  { id: 'half', icon: 'book-open', title: 'Medio álbum', desc: '15 especies distintas', test: all => speciesCount(all) >= 15 },
+  { id: 'cats', icon: 'cat', title: 'Amiga de los gatos', neutral: 'Fan de los gatos', desc: '5 gatos', test: all => ofSpecies(all, 'gato') >= 5 },
+  { id: 'dogs', icon: 'dog', title: 'Amiga de los perros', neutral: 'Fan de los perros', desc: '5 perros', test: all => ofSpecies(all, 'perro') >= 5 },
+  { id: 'epic', icon: 'sparkle', title: 'Épica', neutral: 'Captura épica', desc: 'Atrapa un bichito épico', test: all => catches(all).some(a => rarityOf(a.species) === 'épico') },
+  { id: 'legend', icon: 'star', title: 'Leyenda', desc: 'Atrapa un bichito legendario', test: all => catches(all).some(a => rarityOf(a.species) === 'legendario') },
+  { id: 'mystery', icon: 'question', title: 'Misterio', desc: 'Un bichito que nadie conoce', test: all => catches(all).some(a => a.species === UNKNOWN) },
+  { id: 'night', icon: 'moon', title: 'Atrapadora nocturna', neutral: 'Ave nocturna', desc: 'Una captura entre las 22 y las 6', test: all => sightings(all).some(t => hour(t) >= 22 || hour(t) < 6) },
+  { id: 'early', icon: 'sun-horizon', title: 'Madrugadora', neutral: 'Ave madrugadora', desc: 'Una captura entre las 6 y las 8', test: all => sightings(all).some(t => hour(t) >= 6 && hour(t) < 8) },
+  { id: 'travel', icon: 'compass', title: 'Viajera', neutral: 'Espíritu viajero', desc: 'Capturas en 3 lugares', test: all => places(all).size >= 3 },
+  { id: 'world', icon: 'airplane-tilt', title: 'Trotamundos', desc: 'Capturas en 10 lugares', test: all => places(all).size >= 10 },
+  { id: 'loyal', icon: 'handshake', title: 'Amiga fiel', neutral: 'Amistad fiel', desc: 'Ve al mismo bichito 3 veces', test: all => catches(all).some(a => timesSeen(a) >= 3) },
+  { id: 'shiny', icon: 'rainbow', title: '¡Un shiny!', desc: 'Atrapa un bichito shiny', test: all => catches(all).some(a => a.shiny) },
+  { id: 'heart', icon: 'heart', title: 'Corazón blando', desc: '5 favoritos', test: all => all.filter(a => a.fav && !a.from).length >= 5 },
 ];
 export const achievementTitle = (x, feminine) => (feminine ? x.title : x.neutral ?? x.title);
 export const unlockedIds = all => ACHIEVEMENTS.filter(x => x.test(all)).map(x => x.id);
@@ -349,9 +349,9 @@ export const isMilestone = no => [10, 25, 50].includes(no) || (no >= 100 && no %
 
 // ---------- friendship (v0.19): seeing the same animal again makes you closer ----------
 export const FRIEND_LEVELS = [
-  { key: 'oro', at: 10, medal: '🥇', label: 'Oro' },
-  { key: 'plata', at: 5, medal: '🥈', label: 'Plata' },
-  { key: 'bronce', at: 3, medal: '🥉', label: 'Bronce' },
+  { key: 'oro', at: 10, medal: ':medal-gold:', label: 'Oro' },
+  { key: 'plata', at: 5, medal: ':medal-silver:', label: 'Plata' },
+  { key: 'bronce', at: 3, medal: ':medal-bronze:', label: 'Bronce' },
 ];
 export const friendshipOf = a => FRIEND_LEVELS.find(l => timesSeen(a) >= l.at) ?? null;
 // The next level and how many more sightings it needs, or null at gold.
