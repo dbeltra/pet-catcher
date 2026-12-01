@@ -329,8 +329,33 @@ f.onload = async () => {
     await sleep(400);
     const recAlbum = `${d4.querySelector('#album-progress').textContent},${d4.querySelector('#badges-title').textContent.trim()}`;
     if (recAlbum !== '1 / 31 especies,Logros 0 / 17' || !received.includes('De Mari')) throw new Error(`received card: ${received} ${recAlbum}`);
+    // A friend adds a memory of a pet that is gone (v1.3): its real name, a Recuerdo, deletable, not an achievement.
+    d4.querySelector('#tabs [data-tab=grid]').click();
+    await sleep(600);
+    const memDt = new DataTransfer(); memDt.items.add(new File([blob], 'cat.jpg', { type: 'image/jpeg' }));
+    const memIn = d4.querySelector('#memory-file'); memIn.files = memDt.files; memIn.dispatchEvent(new Event('change'));
+    await wait('memory preview', () => btn(d4, 'Guardar recuerdo'), 60000);
+    await sleep(1500); // the reveal
+    const memBlank = d4.querySelector('#view .card .name').placeholder;
+    btn(d4, 'Guardar recuerdo').click(); // no name yet: asks for it
+    await sleep(300);
+    const askedName = d4.querySelector('#toast').textContent.includes('Cómo se llamaba');
+    d4.querySelector('#view .card .name').value = 'Pelusa';
+    btn(d4, 'Guardar recuerdo').click();
+    await wait('memory saved', () => !d4.querySelector('#list').hidden && names(d4).includes('Pelusa'), 10000);
+    await sleep(800);
+    const memTile = [...d4.querySelectorAll('.tile')].find(t => t.querySelector('.name').textContent === 'Pelusa');
+    const memFirst = d4.querySelector('.tile') === memTile && memTile.classList.contains('memory');
+    memTile.click();
+    await wait('memory card', () => btn(d4, 'Borrar'), 5000);
+    const memCard = `first=${memFirst},asked=${askedName},placeholder=${memBlank},noRelease=${!btn(d4, 'Liberar')},noSend=${d4.querySelector('#view .card .send').hidden},when=${d4.querySelector('#view .card .when').textContent}`;
+    btn(d4, 'Borrar').click();
+    await wait('ask delete', () => d4.querySelector('#ask').open, 5000);
+    d4.querySelector('#ask .yes').click();
+    await wait('memory deleted', () => !d4.querySelector('#list').hidden && !names(d4).includes('Pelusa'), 10000);
+    if (memCard !== 'first=true,asked=true,placeholder=¿Cómo se llamaba?,noRelease=true,noSend=true,when=Un recuerdo para siempre') throw new Error('memory: ' + memCard);
 
-    log(`OK received=[${received}] recAlbum=${recAlbum} giftUpgrade=${giftUpgrade} plain=[${plain}] tooSoon=${tooSoon} diary=${diary} kurko=${kurkoTraits} sortByName=${sortOk} stayedOnBack=${stayedOnBack} lastSeen="${lastSeen}" letters=[${letters.join(' | ')}] kept=${kept} gender[${nameBefore} → ${nameAfter} femTitle=${femTitle} noMarkOnTile=${noMarkOnTile} traits=${traitsNow}] reset=${reset} ${summary} shiny=${shinyToast}/${shinyCard}/${shinyTile} closeFromBack=ok swipes=ok swipeFromInput=ok sameHeight=${sameHeight} firstBadge=${firstBadge} loyal=${loyal} badges="${badges}" album="${album}" rarity=${rarity} traits=${before}=${traits} oneRow=${oneRow} stars=${stars} bday="${bday}" ${info} memories=${names(d).filter(n => n === 'Kurko' || n === 'Kiffy').length} memoryRelease=${memoryRelease} hearts=${hearts} pins=${pins} backup=${JSON.parse(saved).animals.length} tiles=${d.querySelectorAll('.tile').length}`);
+    log(`OK memory=[${memCard}] received=[${received}] recAlbum=${recAlbum} giftUpgrade=${giftUpgrade} plain=[${plain}] tooSoon=${tooSoon} diary=${diary} kurko=${kurkoTraits} sortByName=${sortOk} stayedOnBack=${stayedOnBack} lastSeen="${lastSeen}" letters=[${letters.join(' | ')}] kept=${kept} gender[${nameBefore} → ${nameAfter} femTitle=${femTitle} noMarkOnTile=${noMarkOnTile} traits=${traitsNow}] reset=${reset} ${summary} shiny=${shinyToast}/${shinyCard}/${shinyTile} closeFromBack=ok swipes=ok swipeFromInput=ok sameHeight=${sameHeight} firstBadge=${firstBadge} loyal=${loyal} badges="${badges}" album="${album}" rarity=${rarity} traits=${before}=${traits} oneRow=${oneRow} stars=${stars} bday="${bday}" ${info} memories=${names(d).filter(n => n === 'Kurko' || n === 'Kiffy').length} memoryRelease=${memoryRelease} hearts=${hearts} pins=${pins} backup=${JSON.parse(saved).animals.length} tiles=${d.querySelectorAll('.tile').length}`);
     document.title = 'done';
   } catch (e) { log('FAIL ' + e.message); }
 };

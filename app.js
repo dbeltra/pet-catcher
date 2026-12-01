@@ -1,5 +1,5 @@
 import { FilesetResolver, ObjectDetector, InteractiveSegmenter } from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.35/vision_bundle.mjs';
-import { cardOf, parseCard, calendarPeriod, FRIENDS_RECAP_FIRST, achievementTitle, recapPeriod, recapYearAt, dueRecap, recapStats, RECAP_FIRST, minutesToSeeAgain, innerPoint, clipMask, needsBackupReminder, catchCount, clusterPoints, SORTS, sortAnimals, friendshipOf, nextFriendship, patternFor, foilFor, timeOfDay, isMilestone, keepComponent, readExif, COCO_ES, EMOJI, UNKNOWN, numberAll, fmtNo, rollShiny, ACHIEVEMENTS, unlockedIds, timesSeen, lastSeen, RARITY_LABEL, rarityFor, albumSlots, TRAITS, randomTraits, traitLabel, traitKey, GENDERS, GENDER_ICONS, emojiFor, pastelFor, cleanSpecies, normalize, byNewest, parseBackup, randomName, pickAnimal, placeName, speciesCounts, maskValueAt, maskBBox, applyMask } from './lib.mjs';
+import { PASTELS, cardOf, parseCard, calendarPeriod, FRIENDS_RECAP_FIRST, achievementTitle, recapPeriod, recapYearAt, dueRecap, recapStats, RECAP_FIRST, minutesToSeeAgain, innerPoint, clipMask, needsBackupReminder, catchCount, clusterPoints, SORTS, sortAnimals, friendshipOf, nextFriendship, patternFor, foilFor, timeOfDay, isMilestone, keepComponent, readExif, COCO_ES, EMOJI, UNKNOWN, numberAll, fmtNo, rollShiny, ACHIEVEMENTS, unlockedIds, timesSeen, lastSeen, RARITY_LABEL, rarityFor, albumSlots, TRAITS, randomTraits, traitLabel, traitKey, GENDERS, GENDER_ICONS, emojiFor, pastelFor, cleanSpecies, normalize, byNewest, parseBackup, randomName, pickAnimal, placeName, speciesCounts, maskValueAt, maskBBox, applyMask } from './lib.mjs';
 import { seedTraits, dueNotes, noteText, noteWhy, SEEDS, DAVID_MESSAGE } from './gift.mjs';
 
 // Pinned to 0.10.x: 1.0 replaced the keypoint API of InteractiveSegmenter with strokes.
@@ -442,6 +442,7 @@ function ph(name, cls = '') {
   s.append(u);
   return s;
 }
+const isSeed = a => String(a.id).startsWith('seed-'); // Kurko and Kiffy (gift.mjs): fixed, never deleted
 const parts = text => String(text).split(/(:[a-z][a-z-]*:)/).filter(Boolean).map(p => (/^:[a-z][a-z-]*:$/.test(p) ? ph(p.slice(1, -1)) : p));
 const rich = (el, text) => { el.replaceChildren(...parts(text)); return el; };
 const status = (t, searching = false) => { rich($('#status'), t); $('#status').hidden = !t; $('#searching').hidden = !searching; };
@@ -509,7 +510,7 @@ async function fillSpeciesList() {
 // Everything that makes a card look like itself (tiles, the picker and the big card share it): colour, pattern,
 // rarity frame, shiny, foil finish, time-of-day photo background, milestone number.
 function dress(el, a) {
-  el.style.setProperty('--pastel', pastelFor(a.id));
+  el.style.setProperty('--pastel', `var(--p${PASTELS.indexOf(pastelFor(a.id))})`); // the palette's pastels (--p0…4)
   el.dataset.pattern = patternFor(a.id);
   el.dataset.rarity = rarityFor(a);
   el.classList.toggle('shiny', a.shiny);
@@ -580,8 +581,9 @@ function renderCard(a, actions, save = () => {}, close = null) {
   // Gender: while the random name is untouched (`nameAuto`), a new one with a matching title replaces it;
   // the traits on the back switch form (Glotón / Glotona / Glotón/a).
   const paintGender = () => q('.gender').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.g === a.gender));
-  // On the back of the card, next to the traits. Her Recuerdos (both males) show it as fixed text.
-  if (a.memory) {
+  // On the back of the card, next to the traits. Kurko and Kiffy (both males) show it as fixed text; memories
+  // added by the user ("Añadir un recuerdo") stay editable.
+  if (isSeed(a)) {
     const fixed = Object.assign(document.createElement('span'), { className: 'fixed', textContent: ` ${GENDERS[a.gender]}` });
     fixed.prepend(icon(GENDER_ICONS[a.gender]));
     q('.gender').replaceChildren(fixed);
@@ -801,11 +803,11 @@ function renderTraits(card, a, save) {
   }
   list.replaceChildren(...a.traits.map(t => {
     const li = document.createElement('li');
-    const name = Object.assign(document.createElement('input'), { value: traitLabel(t.name, a.gender), maxLength: 20, ariaLabel: 'Rasgo', readOnly: a.memory });
+    const name = Object.assign(document.createElement('input'), { value: traitLabel(t.name, a.gender), maxLength: 20, ariaLabel: 'Rasgo', readOnly: isSeed(a) });
     name.setAttribute('list', 'traits-list');
     name.onchange = () => { t.name = traitKey(name.value) || t.name; name.value = traitLabel(t.name, a.gender); save(); };
     const stars = [1, 2, 3, 4, 5].map(n => {
-      const b = button('', () => { if (a.memory) return; t.stars = n; paint(); save(); }, 'star'); // her Recuerdos: fixed
+      const b = button('', () => { if (isSeed(a)) return; t.stars = n; paint(); save(); }, 'star'); // Kurko and Kiffy: fixed
       b.setAttribute('aria-label', `${n} estrellas`);
       return b;
     });
@@ -1137,6 +1139,12 @@ function detailCard(a) {
     ...(a.memory ? [] : [button(':eye: ¡Otra vez!', () => seenAgain(a))]),
     button(':camera: Foto', () => { rephotoTarget = a; $('#refile').click(); }),
     // Memories (her past pets) cannot be released.
+    ...(a.memory && !isSeed(a) ? [button(':trash: Borrar', async () => {
+      if (!await ask({ title: `¿Borrar el recuerdo de ${a.name}?`, text: 'Saldrá de tu colección. No se puede deshacer.',
+        yes: ':trash: Borrar', no: 'Conservarlo', danger: true, pic: $('#view .card .sticker').src })) return;
+      await remove(a.id);
+      closeDetail();
+    }, 'danger')] : []),
     ...(a.memory ? [] : [button(':bird: Liberar', async () => {
       const card = $('#view .card');
       if (!await ask({ title: `¿Liberar a ${a.name}?`, text: 'Volverá a su vida libre y saldrá de tu colección. No se puede deshacer.',
@@ -1294,7 +1302,9 @@ function failed(e) {
 // Test switch: open the app with ?shiny and every catch comes out shiny (like ?cumple for the greeting).
 const FORCE_SHINY = new URLSearchParams(location.search).has('shiny');
 
-async function onPhoto(file, fromGallery = false) {
+// memory: "Añadir un recuerdo" (a pet that is gone): no random name, date, place, shiny or "Ya lo tenía"; it is saved
+// as a Recuerdo (gold, legendario, first in the list, never counted for achievements or the album).
+async function onPhoto(file, fromGallery = false, memory = false) {
   if (!fromGallery) sfx('shutter');
   showView('view');
   const exif = fromGallery ? readExif(await file.arrayBuffer()) : null;
@@ -1302,12 +1312,15 @@ async function onPhoto(file, fromGallery = false) {
   const takenAt = fromGallery ? exif.takenAt ?? file.lastModified ?? Date.now() : Date.now();
   try {
     const cut = await stickerFrom(file);
-    const a = normalize({ id: crypto.randomUUID(), live: !fromGallery, name: randomName('x'), nameAuto: true, gender: 'x', species: cut.species, sticker: cut.sticker, takenAt, place: null, location: await where, traits: randomTraits(), shiny: FORCE_SHINY || rollShiny() });
+    const a = memory
+      ? normalize({ id: `mem-${crypto.randomUUID()}`, memory: true, fav: true, name: '', gender: 'x', species: cut.species, sticker: cut.sticker, takenAt: null, place: null, location: null,
+        traits: randomTraits().map(t => ({ ...t, stars: 5 })) })
+      : normalize({ id: crypto.randomUUID(), live: !fromGallery, name: randomName('x'), nameAuto: true, gender: 'x', species: cut.species, sticker: cut.sticker, takenAt, place: null, location: await where, traits: randomTraits(), shiny: FORCE_SHINY || rollShiny() });
     const placed = resolvePlace(a);
     const showPreview = () => {
       const f = renderCard(a, [
         button('Descartar', () => backToList()),
-        button(':arrows-clockwise: Ya lo tenía', () => pickExisting(a, placed, showPreview)),
+        ...(memory ? [] : [button(':arrows-clockwise: Ya lo tenía', () => pickExisting(a, placed, showPreview))]),
         button(':scissors: Recortar otra vez', async () => {
           $('#card').replaceChildren();
           a.sticker = await cut.recut();
@@ -1318,7 +1331,11 @@ async function onPhoto(file, fromGallery = false) {
           a.sticker = (await cut.byHand()) ?? a.sticker; // null = cancelled
           showPreview();
         }),
-        button('¡Me lo quedo!', async () => {
+        button(memory ? ':heart: Guardar recuerdo' : '¡Me lo quedo!', async () => {
+          if (memory) {
+            a.name = $('#view .card .name').value.trim();
+            if (!a.name) { toast('¿Cómo se llamaba? Escribe su nombre arriba'); $('#view .card .name').focus(); return; }
+          }
           a.thumb = await makeThumb(a.sticker);
           await put(a); // if the place lookup is still running, renderList retries it
           await numberRecords();
@@ -1327,6 +1344,7 @@ async function onPhoto(file, fromGallery = false) {
           checkAchievements();
         }, 'primary'),
       ]);
+      if (memory) $('#view .card .name').placeholder = '¿Cómo se llamaba?';
       placed.then(ok => { rich(f.where, ok || !a.location ? fmtWhere(a) : 'Sin conexión: le pondré nombre más tarde :wifi-slash:'); });
     };
     showPreview();
@@ -1359,6 +1377,7 @@ const onFile = fn => e => {
 };
 $('#file').onchange = onFile(onPhoto);
 $('#gallery-file').onchange = onFile(file => onPhoto(file, true));
+$('#memory-file').onchange = onFile(file => { $('#settings').close(); onPhoto(file, true, true); });
 $('#refile').onchange = onFile(file => rePhoto(rephotoTarget, file));
 
 // ---------- backup / restore ----------
@@ -1487,7 +1506,7 @@ function showBirthday() {
   if (!gift) {
     $('#bday h2').textContent = '¡Hola! Esto es Bichidex';
     rich($('#bday .bday-love'), 'Haz una foto a un animal y guárdalo como una carta en tu colección :paw-print:');
-    Object.assign($('#bday .bday-cake'), { src: 'icon-192.png?v=9' }).style.borderRadius = '22%';
+    Object.assign($('#bday .bday-cake'), { src: 'icon-192.png?v=10' }).style.borderRadius = '22%';
   }
   $('#bday').hidden = false;
   confetti();

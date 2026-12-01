@@ -14,8 +14,11 @@ Everything she sees should feel warm and personal; never ship something that can
 **Always light:** no dark theme (`color-scheme: light`), also when the phone is in dark mode (David's choice, v0.13.1).
 
 **The UI language is Spanish.** The verb is "atrapar", never "cazar" (David, v0.15). All visible text, species names and random names are Spanish.
-The look is kawaii but **not girly**: soft butter-yellow accent (`--accent: #f7d98b`) with dark-brown text on it,
-the light cream polka-dot background (`--bg: #fffdf5`, softer dots since v0.13), butter/mint/sky/peach/pistachio pastels, the rounded font Fredoka, kaomoji,
+The look is kawaii but **not girly**. Palette **coral y menta** since v1.3 (David's pick from a palette trial): coral accent
+(`--accent: #ff9e88`, dark text on it), mint polka-dot background (`--bg: #f7fcf9`, dots `#dcf0e4`), green-grey text (`#3a4a43`),
+tile pastels `--p0…4` (mint, peach, cream, sky, lilac). Every UI colour goes through these variables; gold (Recuerdos, épico),
+the shiny rainbow and the recap slides keep fixed colours.
+Before v1.3: the rounded font Fredoka, kaomoji,
 ⭐ not hearts, the rolling ✿ next to the title, a highlighter band behind the title, gentle animations.
 David's feedback so far: pink (v0.2) too girly; bright yellow `#ffcf3f` (v0.3.0) too bright; he likes the
 background, the animations and the rolling flower (a ★ there was worse); a 3px offset text-shadow on the
@@ -168,6 +171,15 @@ nocturna", not "Atrapadora nocturna"), the recap personality too; the recap runs
 (`calendarPeriod`, from 2026) with no "Mari," and no David slide. Protections stay keyed on the records
 (`memory`, `seed-` ids), never on the mode. e2e opens with `?mari&cumple`,
 then checks the upgrade path (her data, no flag) and a plain friend's phone.
+
+## Adding a memory (v1.3, for everyone)
+
+Ajustes → "Añadir un recuerdo" (`#memory-file`) runs the gallery catch flow with `onPhoto(file, true, true)`: no random
+name (empty, placeholder "¿Cómo se llamaba?", required to save), no date, place, shiny or "Ya lo tenía"; 3 random traits
+at 5 stars. Saved as `id: 'mem-<uuid>'`, `memory: true`, `fav: true`, `takenAt: null`: gold Recuerdo card, legendario,
+first in the list, "Un recuerdo para siempre", place settable by hand (where it lived), never counted for achievements,
+album, letters or recap. Unlike Kurko and Kiffy (`isSeed`: fixed gender/traits, never deleted), its gender and traits
+are editable and it has "Borrar" (with a confirm) instead of "Liberar". No 📤 on any memory.
 
 ## Sharing a card (v1.2)
 
@@ -442,7 +454,8 @@ Install on the phone: Android Chrome → menu → "Install app". iPhone Safari �
 
 ## App icons
 
-The icon is a cream notebook with a yellow paw print (v1.0.3, from David's `~/Downloads/icon-512.png`; full-bleed, the paw sits inside the maskable safe zone, so the maskable files are the same image). Before: a notebook with an orange cat (v0.17).
+The icon is a mint notebook with a coral paw print and coral spine (v1.3: David's v1.0.3 icon recoloured to the palette,
+exact 4-colour mapping; icons `?v=10`). Before: a cream notebook with a yellow paw print (v1.0.3, from David's `~/Downloads/icon-512.png`; full-bleed, the paw sits inside the maskable safe zone, so the maskable files are the same image). Before: a notebook with an orange cat (v0.17).
 Files at the root: `favicon.ico`, `apple-touch-icon.png` (iPhone), `icon-192/512.png`, `icon-192/512-maskable.png`
 (Android shapes). To change it, replace those files and bump `?v=N` in the manifest, the `<link>`s and the SW `SHELL`.
 
