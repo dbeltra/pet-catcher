@@ -31,6 +31,11 @@ f.onload = async () => {
     // Style guards (v0.13.0 lost a whole CSS block and the behaviour checks still passed):
     if (getComputedStyle(d.querySelector('#bday')).position !== 'fixed') throw new Error('birthday styles missing');
     d.querySelector('#bday button').click();
+    // The how-to follows the greeting once (v1.4).
+    await wait('how-to', () => d.querySelector('.recap .r-title')?.textContent === 'Te enseño lo básico', 5000);
+    const howto = () => { const r = d.querySelector('.recap'); for (let k = 0; k < 6; k++) r.querySelector('.recap-tap').dispatchEvent(new PointerEvent('pointerdown')), r.querySelector('.recap-tap').dispatchEvent(new PointerEvent('pointerup', { clientX: 380 })); return r.querySelector('.r-done').textContent; };
+    if (howto() !== '¡A atrapar!') throw new Error('how-to has no last slide');
+    d.querySelector('.recap .r-done').click();
     await wait('memories', () => names(d).includes('Kurko') && names(d).includes('Kiffy'), 10000);
     await sleep(300);
     if (![...d.querySelectorAll('.tile')].every(t => t.querySelector('.pic img').src.startsWith('blob:'))) throw new Error('a tile has no sticker');
@@ -306,6 +311,8 @@ f.onload = async () => {
     await wait('welcome', () => !d4.querySelector('#bday').hidden, 5000);
     const welcome = d4.querySelector('#bday h2').textContent;
     d4.querySelector('#bday button').click();
+    await wait('friend how-to', () => d4.querySelector('.recap'), 5000);
+    d4.querySelector('.recap .recap-close').click();
     await sleep(1500); // give a wrong seeding or greeting time to show
     [...d4.querySelectorAll('#tabs button')].find(b => b.textContent.includes('Álbum')).click();
     await wait('album', () => d4.querySelectorAll('#badges .title').length > 0, 5000);

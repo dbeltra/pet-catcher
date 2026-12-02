@@ -172,6 +172,14 @@ nocturna", not "Atrapadora nocturna"), the recap personality too; the recap runs
 (`memory`, `seed-` ids), never on the mode. e2e opens with `?mari&cumple`,
 then checks the upgrade path (her data, no flag) and a plain friend's phone.
 
+## How-to (v1.4)
+
+`openHowto()` in `app.js`: 7 story slides in the recap's style (intro, catch, re-cut, card gestures, seen again, send /
+receive a card, backup), one short tip each, no auto-advance (`stories(slides, onClick, 0)`, the player shared with
+`openRecap`). Shown once, right after the first greeting's button (localStorage `howto-seen`, cleared by the reset);
+closing it goes on to `checkNotes` (which waits while a `.recap` is open). Ajustes → "Cómo funciona" reopens it.
+Same slides in gift mode and for friends. Keep its labels in sync when a button is renamed.
+
 ## Adding a memory (v1.3, for everyone)
 
 Ajustes → "Añadir un recuerdo" (`#memory-file`) runs the gallery catch flow with `onPhoto(file, true, true)`: no random
@@ -187,7 +195,7 @@ are editable and it has "Borrar" (with a confirm) instead of "Liberar". No 📤 
 320 px) sends a copy: the first time it asks the sender's name (`ask({ input })`, localStorage `bichidex-name`,
 suggests "Mari" in gift mode, cleared by the reset), then shares `bichidex-<name>.txt` (`cardOf`: `kind: 'card'`,
 one `animal`, never a backup), always `.txt`: Chrome Android refused `.json` ("No se pudo enviar", v1.2.0). If the share fails it downloads the file (toast names the error).
-The other person opens it in Ajustes → "🎁 Abrir una carta" (`#receive`, any file type, ≤ 10 MB). `parseCard`
+The other person opens it in Ajustes → "🎁 Recibir un bichito" (v1.4; was "Abrir una carta", confused with David's "Cartas") (`#receive`, any file type, ≤ 10 MB). `parseCard`
 rebuilds every field from a whitelist (png/webp sticker only); the record gets a **new id** (a `seed-` id would
 switch on gift mode), `from` and `receivedAt`, never `memory`, `fav`, visits or the old number. Received cards keep
 shiny, show "🎁 De …" in the rarity line and 🎁 on the tile, fill the album, and never count for achievements,
@@ -351,7 +359,7 @@ The sticker is read before the name dialog, so the share runs right after the ta
   (or sparkle for a shiny), chime when a letter opens, boop when petting, level-up for friendship and achievements.
   "🔊 Sonidos" switch in Ajustes (localStorage `sound`).
 - **Credits** in Ajustes: David Beltrà, author · Claude (Anthropic), co-author · link to the GitHub repo.
-- **Pack reveal** (`reveal()`): a new catch arrives face down (`.cover`, the Bichidex card back), wobbles, flips, and
+- **Pack reveal** (`reveal()`): a new catch arrives face down (`.cover`, the Bichidex card back: `cardBack()`, the app icon's paw `assets/icons/paw.png` over the name; also on the recap's and how-to's first slide), wobbles, flips, and
   a flash in its rarity colour (rainbow for a shiny) bursts out. Skipped with reduced motion.
 - **Petting** (`pet()`): press and hold the photo → the animal wiggles, 7 hearts float up, a short vibration.
   A long press never flips the card (`petted` flag) and shows no "save image" menu.

@@ -445,6 +445,7 @@ function ph(name, cls = '') {
 const isSeed = a => String(a.id).startsWith('seed-'); // Kurko and Kiffy (gift.mjs): fixed, never deleted
 const parts = text => String(text).split(/(:[a-z][a-z-]*:)/).filter(Boolean).map(p => (/^:[a-z][a-z-]*:$/.test(p) ? ph(p.slice(1, -1)) : p));
 const rich = (el, text) => { el.replaceChildren(...parts(text)); return el; };
+const el = (tag, cls, text) => { const e = Object.assign(document.createElement(tag), cls ? { className: cls } : {}); if (text != null) rich(e, text); return e; };
 const status = (t, searching = false) => { rich($('#status'), t); $('#status').hidden = !t; $('#searching').hidden = !searching; };
 // David's icons (assets/icons/*.png, 64 px, flat colour). `off` greys one out (empty heart, empty star).
 const icon = (name, off = false) => Object.assign(document.createElement('img'), { className: `ico${off ? ' off' : ''}`, src: `assets/icons/${name}.png`, alt: '' });
@@ -703,11 +704,12 @@ function pet(wrap) {
 
 // Booster-pack reveal for a new catch: the card arrives face down, wobbles, flips, and a flash in its rarity colour
 // bursts out (a rainbow one for a shiny). Skipped with reduced motion.
+// The Bichidex card back: the app icon's paw over the name (the face-down catch, the recap's and how-to's first slide).
+const cardBack = () => { const f = document.createDocumentFragment(); f.append(Object.assign(icon('paw'), { className: 'cover-paw' }), el('span', 'cover-logo', 'Bichidex')); return f; };
 async function reveal(card, a) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const cover = Object.assign(document.createElement('div'), { className: 'cover' });
-  cover.append(Object.assign(document.createElement('span'), { className: 'cover-logo', textContent: 'Bichidex' }),
-    Object.assign(document.createElement('span'), { className: 'cover-flower', textContent: '✿' }));
+  cover.append(cardBack());
   card.append(cover);
   await card.animate([{ transform: 'scale(.6) rotate(-6deg)', opacity: 0 }, { transform: 'scale(1.03) rotate(2deg)', opacity: 1, offset: .55 },
     { transform: 'none' }], { duration: 500, easing: 'ease-out' }).finished;
@@ -1429,7 +1431,7 @@ $('#restore').onchange = async e => {
 
 // ---------- sharing a card (v1.2) ----------
 // ":paper-plane-tilt: Enviar" on a card sends a small file through the share sheet; the other person opens it in
-// Ajustes → ":gift: Abrir una carta" and gets a copy (tagged ":gift: De …", in the album, never in achievements).
+// Ajustes → ":gift: Recibir un bichito" and gets a copy (tagged ":gift: De …", in the album, never in achievements).
 const NAME_KEY = 'bichidex-name'; // the sender's name, asked once
 async function shareCard(a) {
   // The sticker is read first, so the share starts right after the tap (or the name's "Seguir"):
@@ -1445,7 +1447,7 @@ async function shareCard(a) {
   }
   const json = JSON.stringify(cardOf(a, from, sticker, self.VERSION));
   const base = `bichidex-${a.name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}`;
-  const text = `Te envío a ${a.name} 🎁 Guarda el archivo y ábrelo en Bichidex: ⚙️ Ajustes → 🎁 Abrir una carta`;
+  const text = `Te envío a ${a.name} 🎁 Guarda el archivo y ábrelo en Bichidex: ⚙️ Ajustes → 🎁 Recibir un bichito`;
   // .txt first: Chrome on Android refuses .json in the share sheet (v1.2.0: "No se pudo enviar"), even when
   // canShare says yes. The receiver reads either.
   const file = new File([json], `${base}.txt`, { type: 'text/plain' });
@@ -1505,7 +1507,7 @@ function confetti(box = $('#confetti'), n = 90) {
 function showBirthday() {
   if (!gift) {
     $('#bday h2').textContent = '¡Hola! Esto es Bichidex';
-    rich($('#bday .bday-love'), 'Haz una foto a un animal y guárdalo como una carta en tu colección :paw-print:');
+    rich($('#bday .bday-love'), 'Haz una foto a un animal y guárdalo como una carta en tu colección');
     Object.assign($('#bday .bday-cake'), { src: 'icon-192.png?v=10' }).style.borderRadius = '22%';
   }
   $('#bday').hidden = false;
@@ -1517,8 +1519,27 @@ $('#bday button').onclick = () => {
   globalThis.DeviceOrientationEvent?.requestPermission?.().catch(() => {});
   $('#bday').hidden = true;
   $('#confetti').replaceChildren();
-  setTimeout(checkNotes, 800);
+  // The how-to follows the first greeting (once); its close goes on to the letters.
+  if (!remembered('howto-seen')) { remember('howto-seen'); openHowto(); }
+  else setTimeout(checkNotes, 800);
 };
+$('#open-howto').onclick = () => { $('#settings').close(); openHowto(); };
+
+// "Cómo funciona": the recap's story slides, one tip each, no auto-advance. Keep the labels in sync with the buttons.
+function openHowto() {
+  // `png` = one of David's icons in assets/icons/ (`png:camera`), else a Phosphor icon.
+  const tip = (bg, ic, title, text, ...extra) => [bg, ic.startsWith('png:') ? el('div', 'r-emoji').appendChild(icon(ic.slice(4))).parentNode : el('div', 'r-emoji', `:${ic}:`), el('h2', 'r-title', title), el('p', 'r-text', text), ...extra];
+  const pill = t => el('p', 'r-stat', t);
+  stories([
+    ['sunrise', el('p', 'r-kicker', 'Cómo funciona'), (x => (x.append(cardBack()), x))(el('div', 'r-cardback')), el('h2', 'r-title', 'Te enseño lo básico'), el('p', 'r-text', 'Toca para seguir →')],
+    tip('butter', 'png:camera', 'Atrapa un bichito', 'Pulsa «¡Atrapar!» y hazle una foto. Bichidex lo recorta como una pegatina.', el('p', 'r-pill', '¿Una foto de antes? Usa el botón de la galería')),
+    tip('mint', 'png:cut', '¿Ha quedado mal el recorte?', 'Antes de guardarlo, pulsa «Recortar otra vez» y toca el animal o rodéalo con el dedo.', el('p', 'r-pill', ':pencil-simple: «A mano»: repasa su silueta')),
+    tip('sky', 'png:play', 'Juega con la carta', 'Con la carta abierta:', pill('Desliza de lado → le das la vuelta'), pill('Mantén pulsado → lo acaricias'), pill('Desliza abajo → la cierras')),
+    tip('peach', 'png:see', '¿Lo has vuelto a ver?', 'Pulsa «¡Otra vez!» detrás de su carta, o «Ya lo tenía» al atraparlo.', el('p', 'r-pill', 'Más amigos: :medal-bronze: → :medal-silver: → :medal-gold:')),
+    tip('lilac', 'png:gift', 'Regala una carta', 'Pulsa :paper-plane-tilt-fill: en la foto de la carta y envíala por WhatsApp.', el('p', 'r-pill', 'Para recibir una → :gear: Ajustes → Recibir un bichito')),
+    tip('pistachio', 'png:save', 'Guarda una copia', 'Tus bichitos solo viven en este móvil.', el('p', 'r-pill', ':gear: Ajustes → Guardar copia'), el('button', 'r-share r-done', '¡A atrapar!')),
+  ], null, 0);
+}
 $('.sparkle').onclick = showBirthday; // replay: tap the ✿ next to the title (or open with ?cumple)
 
 // ---------- settings ----------
@@ -1540,7 +1561,7 @@ $('#reset').onclick = async () => {
   (await db).close();
   await new Promise(res => { const r = indexedDB.deleteDatabase('pet-catcher'); r.onsuccess = r.onerror = r.onblocked = res; });
   // Only Bichidex's own keys: dbeltra.github.io is one origin shared with David's other apps (their data lives here too).
-  try { for (const k of [NAME_KEY, 'bday-seen', 'gestures-learned', 'used-flip', 'used-close', 'sort', 'sound']) localStorage.removeItem(k); } catch {}
+  try { for (const k of [NAME_KEY, 'bday-seen', 'howto-seen', 'gestures-learned', 'used-flip', 'used-close', 'sort', 'sound']) localStorage.removeItem(k); } catch {}
   location.replace(location.pathname);
 };
 
@@ -1567,7 +1588,7 @@ async function checkAchievements() {
 let noteBusy = false;
 async function checkNotes() {
   // Only on the list screen: never over a card, a catch in progress, the birthday screen or another dialog.
-  if (noteBusy || !$('#bday').hidden || !$('#view').hidden || document.querySelector('dialog[open]')) return;
+  if (noteBusy || !$('#bday').hidden || !$('#view').hidden || document.querySelector('dialog[open], .recap')) return;
   const opened = (await getMeta('notes-opened')) ?? [];
   const [next] = gift ? dueNotes(await getAll(), Date.now(), opened.map(o => o.id)) : [];
   if (!next) return checkRecap(); // no letter waiting: maybe her yearly recap, then a backup reminder
@@ -1588,14 +1609,14 @@ async function checkNotes() {
 
 // A gentle "save a copy" once in a while (rule in needsBackupReminder). "Ahora no" waits a week.
 async function checkBackup() {
-  if (noteBusy || !$('#bday').hidden || !$('#view').hidden || document.querySelector('dialog[open]')) return;
+  if (noteBusy || !$('#bday').hidden || !$('#view').hidden || document.querySelector('dialog[open], .recap')) return;
   const all = await getAll(), mine = all.filter(a => !a.memory && !String(a.id).startsWith('seed-') && !a.from);
   const now = Date.now();
   if (!needsBackupReminder({ count: catchCount(all), backup: await getMeta('backup'), snoozeUntil: (await getMeta('backup-snooze')) ?? 0,
     firstAt: Math.min(...mine.map(a => a.takenAt ?? now)), now })) return;
   noteBusy = true;
-  const yes = await ask({ title: '¿Guardamos una copia? :floppy-disk:', text: 'Tus bichitos solo viven en este móvil. Una copia los protege si lo pierdes o lo cambias.',
-    yes: ':floppy-disk: Guardar copia', no: 'Ahora no' });
+  const yes = await ask({ title: '¿Guardamos una copia? :vault:', text: 'Tus bichitos solo viven en este móvil. Una copia los protege si lo pierdes o lo cambias.',
+    yes: ':vault: Guardar copia', no: 'Ahora no' });
   noteBusy = false;
   if (yes) $('#backup').click();
   else await setMeta('backup-snooze', now + 7 * 864e5);
@@ -1656,7 +1677,6 @@ async function openRecap(year) {
   if (!st) return toast('Todavía no hay bastantes capturas para un resumen (mínimo 5) :paw-print:');
   if (year !== 'now') await setMeta('recaps-seen', [...new Set([...((await getMeta('recaps-seen')) ?? []), year])]);
   const url = a => blobUrl(a.thumb ?? a.sticker);
-  const el = (tag, cls, text) => { const e = Object.assign(document.createElement(tag), cls ? { className: cls } : {}); if (text != null) rich(e, text); return e; };
   const img = (a, cls = 'r-sticker') => Object.assign(el('img', cls), { src: url(a), alt: '' });
   const count = n => { const c = el('div', 'r-big count', '0'); c.dataset.to = n; return c; };
   const caughtList = all.filter(a => !a.memory && !a.from && a.takenAt >= p.start && a.takenAt < p.end);
@@ -1664,7 +1684,7 @@ async function openRecap(year) {
 
   // Each slide: [background, ...children]. Slides without data are left out.
   const slides = [
-    ['sunrise', el('p', 'r-kicker', fmtPeriod(p)), el('div', 'r-cardback', 'Bichidex ✿'), el('h2', 'r-title', gift ? 'Mari, este es tu año en Bichidex' : 'Este es tu año en Bichidex'), el('p', 'r-text', 'Toca para seguir →')],
+    ['sunrise', el('p', 'r-kicker', fmtPeriod(p)), (x => (x.append(cardBack()), x))(el('div', 'r-cardback')), el('h2', 'r-title', gift ? 'Mari, este es tu año en Bichidex' : 'Este es tu año en Bichidex'), el('p', 'r-text', 'Toca para seguir →')],
     ['butter', el('p', 'r-kicker', 'Este año has atrapado'), count(st.total), el('p', 'r-text', st.total === 1 ? 'bichito' : 'bichitos'), el('div', 'r-rain')],
     ['mint', el('p', 'r-kicker', 'De'), count(st.speciesCount), el('p', 'r-text', 'especies distintas'),
       ...(st.newSpecies ? [el('p', 'r-pill', `+${st.newSpecies} nuevas en tu álbum :book-open:`)] : []),
@@ -1704,12 +1724,17 @@ async function openRecap(year) {
     });
   }
 
+  stories(slides, e => { if (e.target.closest('.r-share')) shareRecap(st, p, year === 'now' ? recapYearAt(Date.now(), period) + 1 : year); });
+}
+
+// Story slides (the recap and the how-to): tap right 2/3 = next, left 1/3 = back, hold = pause, ✕ or .r-done closes.
+// `dur` 0 = no auto-advance (the how-to is read at her own pace).
+function stories(slides, onClick, DUR = 5200) {
   const root = $('#recap-tpl').content.firstElementChild.cloneNode(true);
   document.body.append(root);
   const bars = root.querySelector('.recap-bars'), stage = root.querySelector('.recap-slide');
   bars.replaceChildren(...slides.map(() => el('span', '', '')));
   let i = -1, timer, startAt, left, paused = false;
-  const DUR = 5200;
   const close = () => { clearTimeout(timer); root.remove(); checkNotes(); };
   const go = n => {
     if (n < 0) n = 0;
@@ -1719,16 +1744,16 @@ async function openRecap(year) {
     stage.dataset.bg = bg;
     stage.replaceChildren(...kids);
     stage.classList.remove('in'); void stage.offsetWidth; stage.classList.add('in');
-    [...bars.children].forEach((b, k) => { b.className = k < i ? 'done' : k === i ? 'now' : ''; });
+    [...bars.children].forEach((b, k) => { b.className = k < i || (k === i && !DUR) ? 'done' : k === i ? 'now' : ''; });
     bars.style.setProperty('--dur', `${DUR}ms`);
     for (const c of stage.querySelectorAll('.count')) countUp(c, +c.dataset.to);
     sfx(i === 0 ? 'reveal' : 'pop');
     clearTimeout(timer);
     left = DUR; startAt = Date.now();
-    if (i < slides.length - 1) timer = setTimeout(() => go(i + 1), left);
+    if (DUR && i < slides.length - 1) timer = setTimeout(() => go(i + 1), left);
   };
   const pause = on => {
-    if (on === paused || i === slides.length - 1) return;
+    if (!DUR || on === paused || i === slides.length - 1) return;
     paused = on;
     root.classList.toggle('paused', on);
     if (on) { clearTimeout(timer); left -= Date.now() - startAt; }
@@ -1744,10 +1769,7 @@ async function openRecap(year) {
     go(e.clientX - r.left > r.width / 3 ? i + 1 : i - 1);
   });
   root.querySelector('.recap-close').onclick = close;
-  stage.addEventListener('click', e => {
-    if (e.target.closest('.r-done')) close();
-    if (e.target.closest('.r-share')) shareRecap(st, p, year === 'now' ? recapYearAt(Date.now(), period) + 1 : year);
-  });
+  stage.addEventListener('click', e => { if (e.target.closest('.r-done')) close(); onClick?.(e); });
   go(0);
 }
 

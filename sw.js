@@ -6,7 +6,7 @@ const CDN_CACHE = 'cdn-v1';
 const CDN_HOSTS = ['cdn.jsdelivr.net', 'storage.googleapis.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 const SHELL = ['./', 'index.html', 'version.js', 'style.css', 'app.js', 'lib.mjs', 'gift.mjs', 'manifest.webmanifest', 'favicon.ico?v=10', 'apple-touch-icon.png?v=10', 'icon-192.png?v=10', 'icon-512.png?v=10', 'icon-192-maskable.png?v=10', 'icon-512-maskable.png?v=10', 'seed/kurko.png', 'seed/kiffy.png',
   'assets/ph.svg', ...['trophy', 'clock', 'map-pin', 'sparkle'].map(n => `assets/ph/${n}.svg`),
-  ...['book', 'cake', 'camera', 'folder', 'gallery', 'heart', 'magnifier', 'map', 'shine', 'star', 'male', 'female', 'question-mark', 'filter'].map(n => `assets/icons/${n}.png`)];
+  ...['book', 'cake', 'camera', 'folder', 'gallery', 'heart', 'magnifier', 'map', 'shine', 'star', 'male', 'female', 'question-mark', 'filter', 'cut', 'gift', 'play', 'save', 'see', 'paw'].map(n => `assets/icons/${n}.png`)];
 
 self.addEventListener('install', e => e.waitUntil(
   // cache: 'reload' skips the HTTP cache: GitHub Pages sends max-age=600, so a plain addAll right after a
