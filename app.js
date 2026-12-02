@@ -1447,17 +1447,23 @@ async function shareCard(a) {
   }
   const json = JSON.stringify(cardOf(a, from, sticker, self.VERSION));
   const base = `bichidex-${a.name.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}`;
-  const text = `Te envío a ${a.name} 🎁 Guarda el archivo y ábrelo en Bichidex: ⚙️ Ajustes → 🎁 Recibir un bichito`;
+  const app = new URL('.', location.href).href;
+  const text = `Te envío a ${a.name} 🎁 Para tenerlo en tu Bichidex: guarda el archivo, abre la app y entra en ⚙️ Ajustes → 🎁 Recibir un bichito. ¿Aún no tienes Bichidex? ${app}`;
   // .txt first: Chrome on Android refuses .json in the share sheet (v1.2.0: "No se pudo enviar"), even when
   // canShare says yes. The receiver reads either.
   const file = new File([json], `${base}.txt`, { type: 'text/plain' });
   if (navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: `${a.name} 🎁`, text }); return; }
+    try { await navigator.share({ files: [file], title: `${a.name} 🎁`, text }); }
     catch (e) {
       if (e.name === 'AbortError') return;
       console.warn('share failed', e);
       return saveCard(file, `No se pudo abrir el menú de compartir (${e.name}). `);
     }
+    // WhatsApp drops the text that comes with a file, so the how-to goes as its own message.
+    // It needs a new tap: phones allow one share sheet per tap.
+    if (await ask({ title: '¿Le explicas cómo abrirlo?', text: 'Envía un mensaje con los pasos para guardarlo en su Bichidex.', yes: 'Enviar mensaje', no: 'No hace falta' }))
+      try { await navigator.share({ text }); } catch {}
+    return;
   }
   saveCard(file, '');
 }

@@ -121,7 +121,8 @@ f.onload = async () => {
     // Send this card (v1.2): asks the name once (her phone suggests Mari), then the share sheet gets the card file.
     let cardFile;
     w.navigator.canShare = () => true;
-    w.navigator.share = async ({ files }) => { cardFile = { name: files[0].name, text: await files[0].text() }; };
+    let sentText;
+    w.navigator.share = async ({ files, text }) => { if (files) cardFile = { name: files[0].name, text: await files[0].text() }; else sentText = text; };
     d.querySelector('.sticker-wrap').click(); // back to the front: the 📤 sits on the photo
     await wait('cat front', () => !d.querySelector('.card.show-back'), 5000);
     await sleep(400);
@@ -131,6 +132,8 @@ f.onload = async () => {
     d.querySelector('#ask .ask-input').value = 'Mari';
     d.querySelector('#ask .yes').click();
     await wait('card sent', () => cardFile, 10000);
+    await yes('ask howto');
+    await wait('howto sent', () => sentText?.includes('Recibir un bichito'), 5000);
     const sentShiny = JSON.parse(cardFile.text).animal.shiny;
     await sleep(600);
     await swipe(w, d.querySelector('.card'), 0, -200); // swipe up closes too

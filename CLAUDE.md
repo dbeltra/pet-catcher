@@ -194,7 +194,7 @@ are editable and it has "Borrar" (with a confirm) instead of "Liberar". No 📤 
 "📤" (top-left of a saved card's photo, opposite the ❤️; not on Recuerdos; the back's button row had no room at
 320 px) sends a copy: the first time it asks the sender's name (`ask({ input })`, localStorage `bichidex-name`,
 suggests "Mari" in gift mode, cleared by the reset), then shares `bichidex-<name>.txt` (`cardOf`: `kind: 'card'`,
-one `animal`, never a backup), always `.txt`: Chrome Android refused `.json` ("No se pudo enviar", v1.2.0). If the share fails it downloads the file (toast names the error).
+one `animal`, never a backup), always `.txt`: Chrome Android refused `.json` ("No se pudo enviar", v1.2.0). If the share fails it downloads the file (toast names the error). WhatsApp drops the `text` that comes with a file, so after the file share the app asks "¿Le explicas cómo abrirlo?" and a second tap shares the steps plus the app URL as a text message (v1.4.2).
 The other person opens it in Ajustes → "🎁 Recibir un bichito" (v1.4; was "Abrir una carta", confused with David's "Cartas") (`#receive`, any file type, ≤ 10 MB). `parseCard`
 rebuilds every field from a whitelist (png/webp sticker only); the record gets a **new id** (a `seed-` id would
 switch on gift mode), `from` and `receivedAt`, never `memory`, `fav`, visits or the old number. Received cards keep
