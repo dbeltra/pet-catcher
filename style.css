@@ -737,7 +737,11 @@ html[data-vt]::view-transition-group(content) { animation: none; }
 .recap-slide[data-bg="pistachio"] { background: linear-gradient(#f3f8e2, #d3e6a8); }
 .recap-slide[data-bg="night"] { background: linear-gradient(#2b3264, #47407f); color: #fff6e0; }
 .recap-slide[data-bg="sunset"] { background: linear-gradient(#ffc9a8, #f6a6bb 60%, #c6a6e6); }
-.recap-slide.in > * { animation: rise .6s cubic-bezier(.34, 1.56, .64, 1) both; }
+/* backwards, not both: a filled transform kept every item on its own GPU layer after the entrance, and a
+   OnePlus Nord CE Lite dropped random ones a few seconds later (v1.4.1). */
+.recap-slide.in > * { animation: rise .6s cubic-bezier(.34, 1.56, .64, 1) backwards; }
+/* The app behind the stories stops painting (its looping card shine used GPU memory the slides needed). */
+body:has(> .recap) > :not(.recap) { visibility: hidden; }
 .recap-slide.in > :nth-child(2) { animation-delay: .12s; }
 .recap-slide.in > :nth-child(3) { animation-delay: .24s; }
 .recap-slide.in > :nth-child(4) { animation-delay: .36s; }
